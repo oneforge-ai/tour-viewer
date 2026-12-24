@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OZa3jSwKP7H6f6BZHbJ6gB+cHQPsnOO8wFSGXFu6810='; style-src 'sha256-wke14d8H8txnvDgQ967URixD85N+mCuF2dHU/IXR5Do='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour viewer</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f6f2, #16191d);
+  --card: light-dark(#ffffff, #1f2429);
+  --ink: light-dark(#1d2329, #e8e6e1);
+  --quiet: light-dark(#59636d, #a3adb7);
+  --line: light-dark(#d9d6cd, #363d45);
+  --accent: light-dark(#0b6b5d, #6fd0bd);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 68rem;
+  padding: 2rem 1.25rem 4rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.55 system-ui, sans-serif;
+}
+h1 { margin: 0 0 0.5rem; font-size: 1.9rem; }
+h2 { margin: 2.5rem 0 0.75rem; font-size: 1.35rem; overflow-wrap: anywhere; }
+h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+p { max-width: 42rem; }
+.quiet { color: var(--quiet); }
+.drop {
+  display: block;
+  margin: 1.5rem 0;
+  padding: 2rem 1.25rem;
+  border: 2px dashed var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+  text-align: center;
+  cursor: pointer;
+}
+.drop:hover, .drop:focus-within { border-color: var(--accent); }
+.drop strong { display: block; margin-bottom: 0.75rem; }
+.drop input { max-width: 100%; font: inherit; }
+.message, .facts, .scenes > li {
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+}
+.message { padding: 0.9rem 1.1rem; border-left: 4px solid var(--accent); overflow-wrap: anywhere; }
+.facts { padding: 0.4rem 1.1rem; overflow-wrap: anywhere; }
+dl { margin: 0.6rem 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; }
+dt { color: var(--quiet); }
+dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+ul { margin: 0; padding-left: 1.1rem; }
+.scenes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: 1rem;
+}
+.scenes > li { padding: 0.9rem; font-size: 0.93rem; }
+.scenes img { display: block; width: 100%; height: auto; margin-bottom: 0.7rem; border-radius: 0.35rem; }
+.scenes .no-picture {
+  margin: 0 0 0.7rem;
+  padding: 2.5rem 0.5rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.35rem;
+  color: var(--quiet);
+  text-align: center;
+}
+footer { margin-top: 3rem; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+<h1>Tour viewer</h1>
+<p>This page opens tours made with Excel 3D Maps. Select an .xlsx file. The page shows each tour that the file holds, with the saved picture of each scene.</p>
+<p><strong>The file stays on your computer.</strong> The page sends nothing to a server.</p>
+</header>
+<main>
+<label class="drop">
+<strong>Drop an .xlsx file here, or select it</strong>
+<input id="file" type="file" accept=".xlsx">
+</label>
+<div id="result" aria-live="polite"></div>
+</main>
+<footer>
+<p class="quiet">The page does not read a part of the file that is larger than 300 MB after unpacking. This page is not affiliated with Microsoft. Excel is a trademark of Microsoft.</p>
+</footer>
+<script>
+"use strict";
+
+const PART_LIMIT = 300_000_000;
+const TICKS_PER_SECOND = 10_000_000;
+const GZIP_TRAILER_SIZE = 8;
+
+const IN_WORKSHEET = "in the worksheet";
+const IN_MODEL = "only in the data model";
+const COLUMNS = "columns";
+const SAVED = "saved by Excel";
+const NOT_FOUND = "not found";
+
+const SENTENCES = {
+  notWorkbook: "This is not an .xlsx file.",
+  damaged: "This .xlsx file is damaged, and this page cannot read it.",
+  oldFormat: "This is an old .xls file. This page reads .xlsx files only.",
+  binaryFormat: "This is an .xlsb file. This page reads .xlsx files only.",
+  password: "This file has a password or a similar protection. To read it here, remove the protection in Excel, and save the file again.",
+  largeZip: "This file has the ZIP64 form, and this page cannot read it.",
+  noTour: "This workbook holds no 3D Maps tour.",
+  noTourInSmallParts: "This page found no tour, but it did not read a part of the file that is larger than 300 MB.",
+  unknown: "This page cannot read this file.",
+};
+
+class FileProblem extends Error {
+  constructor(kind) {
+    super(SENTENCES[kind]);
+    this.kind = kind;
+  }
+}
+
+class PartTooLarge extends Error {}
+class PartDamaged extends Error {}
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit += 1) {
+    value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+  }
+  return value;
+});
+
+function updateCrc(crc, bytes) {
+  let value = crc;
+  for (let index = 0; index < bytes.length; index += 1) {
+    value = CRC_TABLE[(value ^ bytes[index]) & 0xff] ^ (value >>> 8);
+  }
+  return value;
+}
+
+async function readBytes(blob, start, end) {
+  return new Uint8Array(await blob.slice(start, end).arrayBuffer());
+}
+
+function viewOf(bytes) {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+function startsWithBytes(bytes, expected) {
+  return expected.every((value, index) => bytes[index] === value);
+}
+
+async function readStream(stream, limit) {
+  const reader = stream.getReader();
+  const chunks = [];
+  let size = 0;
+  let crc = 0xffffffff;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel().catch(() => {});
+      throw new PartTooLarge();
+    }
+    crc = updateCrc(crc, value);
+    chunks.push(value);
+  }
+  return { bytes: await readBytes(new Blob(chunks), 0, size), crc: (crc ^ 0xffffffff) >>> 0 };
+}
+
+function unpack(blob, format, limit) {
+  return readStream(blob.stream().pipeThrough(new DecompressionStream(format)), limit);
+}
+
+function findEndRecord(tail) {
+  const view = viewOf(tail);
+  for (let at = tail.length - 22; at >= 0; at -= 1) {
+    if (view.getUint32(at, true) === 0x06054b50 && at + 22 + view.getUint16(at + 20, true) <= tail.length) {
+      return { count: view.getUint16(at + 10, true), size: view.getUint32(at + 12, true), start: view.getUint32(at + 16, true) };
+    }
+  }
+  throw new FileProblem("damaged");
+}
+
+function parseDirectory(bytes, count) {
+  const view = viewOf(bytes);
+  const entries = new Map();
+  let at = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) throw new FileProblem("damaged");
+    const nameEnd = at + 46 + view.getUint16(at + 28, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, nameEnd));
+    entries.set(name.toLowerCase(), {
+      name,
+      encrypted: (view.getUint16(at + 8, true) & 1) === 1,
+      method: view.getUint16(at + 10, true),
+      crc: view.getUint32(at + 16, true),
+      packedSize: view.getUint32(at + 20, true),
+      size: view.getUint32(at + 24, true),
+      start: view.getUint32(at + 42, true),
+    });
+    at = nameEnd + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return entries;
+}
+
+async function openZip(blob) {
+  const tail = await readBytes(blob, Math.max(0, blob.size - 65557), blob.size);
+  const end = findEndRecord(tail);
+  if (end.count === 0xffff || end.size === 0xffffffff || end.start === 0xffffffff) throw new FileProblem("largeZip");
+  const entries = parseDirectory(await readBytes(blob, end.start, end.start + end.size), end.count);
+  return { blob, entries };
+}
+
+async function readPart(zip, entry, limit) {
+  if (entry.size > limit) throw new PartTooLarge();
+  if (entry.encrypted || (entry.method !== 0 && entry.method !== 8)) throw new PartDamaged();
+  const header = await readBytes(zip.blob, entry.start, entry.start + 30);
+  if (header.length < 30 || viewOf(header).getUint32(0, true) !== 0x04034b50) throw new PartDamaged();
+  const start = entry.start + 30 + viewOf(header).getUint16(26, true) + viewOf(header).getUint16(28, true);
+  const packed = zip.blob.slice(start, start + entry.packedSize);
+  let part;
+  try {
+    part = await (entry.method === 0 ? readStream(packed.stream(), limit) : unpack(packed, "deflate-raw", limit));
+  } catch (error) {
+    throw error instanceof PartTooLarge ? error : new PartDamaged();
+  }
+  if (part.crc !== entry.crc) throw new PartDamaged();
+  return part.bytes;
+}
+
+function decodeText(bytes) {
+  const [first, second] = bytes;
+  if ((first === 0xff && second === 0xfe) || (first === 0x3c && second === 0)) return new TextDecoder("utf-16le").decode(bytes);
+  if ((first === 0xfe && second === 0xff) || (first === 0 && second === 0x3c)) return new TextDecoder("utf-16be").decode(bytes);
+  return new TextDecoder().decode(bytes);
+}
+
+const NAMED_ENTITIES = new Map([["lt", "<"], ["gt", ">"], ["amp", "&"], ["quot", '"'], ["apos", "'"]]);
+
+function decodeEntities(text) {
+  return text.replace(/&(?:#x([0-9a-f]{1,8})|#([0-9]{1,8})|([a-z]{2,4}));/gi, (whole, hex, decimal, name) => {
+    if (name) return NAMED_ENTITIES.get(name) ?? whole;
+    const code = hex ? parseInt(hex, 16) : parseInt(decimal, 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
+  });
+}
+
+function matchAt(pattern, text, at) {
+  pattern.lastIndex = at;
+  return pattern.exec(text);
+}
+
+function endOf(text, mark, from) {
+  const at = text.indexOf(mark, from);
+  if (at < 0) throw new PartDamaged();
+  return at + mark.length;
+}
+
+function localName(name) {
+  return name.slice(name.indexOf(":") + 1);
+}
+
+function readTag(text, start) {
+  const opening = matchAt(/<([^\s\/>=]+)\s*/y, text, start);
+  if (!opening) throw new PartDamaged();
+  const attributes = new Map();
+  let at = start + opening[0].length;
+  for (;;) {
+    const attribute = matchAt(/([^\s\/>=]+)\s*=\s*(["'])/y, text, at);
+    if (!attribute) break;
+    const valueStart = at + attribute[0].length;
+    const valueEnd = endOf(text, attribute[2], valueStart);
+    attributes.set(attribute[1], decodeEntities(text.slice(valueStart, valueEnd - 1)));
+    at = valueEnd + matchAt(/\s*/y, text, valueEnd)[0].length;
+  }
+  const closing = matchAt(/(\/?)>/y, text, at);
+  if (!closing) throw new PartDamaged();
+  return { end: at + closing[0].length, token: { open: localName(opening[1]), attributes, empty: closing[1] === "/" } };
+}
+
+function* xmlTokens(text) {
+  let at = 0;
+  while (at < text.length) {
+    const found = text.indexOf("<", at);
+    const start = found < 0 ? text.length : found;
+    if (start > at) yield { text: decodeEntities(text.slice(at, start)) };
+    if (found < 0) return;
+    if (text.startsWith("<?", start)) {
+      at = endOf(text, "?>", start);
+    } else if (text.startsWith("<!--", start)) {
+      at = endOf(text, "-->", start + 4);
+    } else if (text.startsWith("<![CDATA[", start)) {
+      at = endOf(text, "]]>", start);
+      yield { text: text.slice(start + 9, at - 3) };
+    } else if (text.startsWith("</", start)) {
+      at = endOf(text, ">", start);
+      yield { close: localName(text.slice(start + 2, at - 1).trim()) };
+    } else if (text.startsWith("<!", start)) {
+      throw new PartDamaged();
+    } else {
+      const tag = readTag(text, start);
+      at = tag.end;
+      yield tag.token;
+    }
+  }
+}
+
+function rootName(text) {
+  try {
+    for (const token of xmlTokens(text)) {
+      if (token.open) return token.open;
+    }
+  } catch (error) {
+    if (!(error instanceof PartDamaged)) throw error;
+  }
+  return null;
+}
+
+function parseXml(text) {
+  const holder = { name: "", attributes: new Map(), children: [], text: "" };
+  const open = [holder];
+  for (const token of xmlTokens(text)) {
+    const parent = open[open.length - 1];
+    if (token.open) {
+      const node = { name: token.open, attributes: token.attributes, children: [], text: "" };
+      parent.children.push(node);
+      if (!token.empty) open.push(node);
+    } else if (token.close !== undefined) {
+      if (open.length === 1 || parent.name !== token.close) throw new PartDamaged();
+      open.pop();
+    } else {
+      parent.text += token.text;
+    }
+  }
+  if (open.length !== 1 || holder.children.length !== 1) throw new PartDamaged();
+  return holder.children[0];
+}
+
+function* descendants(node) {
+  const waiting = [node];
+  while (waiting.length) {
+    const next = waiting.pop();
+    yield next;
+    for (let index = next.children.length - 1; index >= 0; index -= 1) waiting.push(next.children[index]);
+  }
+}
+
+function allNamed(node, name) {
+  return [...descendants(node)].filter((item) => item.name === name);
+}
+
+function textAt(node, ...path) {
+  let current = node;
+  for (const name of path) current = current?.children.find((child) => child.name === name);
+  return current ? current.text.trim() : "";
+}
+
+function numberFrom(text) {
+  return text !== "" && Number.isFinite(Number(text)) ? Number(text) : null;
+}
+
+function secondsFrom(text) {
+  const ticks = numberFrom(text);
+  return ticks === null ? null : ticks / TICKS_PER_SECOND;
+}
+
+function pngAddress(text) {
+  const base64 = text.replace(/\s+/g, "");
+  const isPng = base64.startsWith("iVBORw0KGgo") && !/[^A-Za-z0-9+\/=]/.test(base64);
+  return isPng ? `data:image/png;base64,${base64}` : null;
+}
+
+function columnFrom(node) {
+  const query = node.attributes.get("ModelQueryName");
+  const parts = /^(?:'((?:[^']|'')*)'|([^'\[]*))\[([^]*)\]$/.exec(query);
+  if (!parts) return { table: "", column: node.attributes.get("Name") || query };
+  return { table: (parts[1] ?? parts[2]).replaceAll("''", "'"), column: parts[3].replaceAll("]]", "]") };
+}
+
+function layerFrom(node) {
+  const sources = [...descendants(node)].filter((item) => item.attributes.get("ModelQueryName"));
+  const columns = new Map(sources.map((item) => [item.attributes.get("ModelQueryName"), columnFrom(item)]));
+  const hasSource = (name) => sources.some((item) => item.name === name);
+  return {
+    name: node.attributes.get("Name") ?? "",
+    columns: [...columns.values()],
+    hasCoordinateColumns: hasSource("Latitude") && hasSource("Longitude"),
+  };
+}
+
+function layersFrom(text) {
+  if (text === "") return [];
+  try {
+    return allNamed(parseXml(text), "LayerDefinition").map(layerFrom);
+  } catch (error) {
+    if (error instanceof PartDamaged) return null;
+    throw error;
+  }
+}
+
+function sceneFrom(node) {
+  const latitude = numberFrom(textAt(node, "Frame", "Camera", "Latitude"));
+  const longitude = numberFrom(textAt(node, "Frame", "Camera", "Longitude"));
+  return {
+    picture: pngAddress(textAt(node, "Frame", "Image")),
+    seconds: secondsFrom(textAt(node, "Duration")),
+    transitionSeconds: secondsFrom(textAt(node, "TransitionDuration")),
+    camera: latitude === null || longitude === null ? null : { latitude, longitude },
+    layers: layersFrom(textAt(node, "LayersContent")),
+  };
+}
+
+function tourFrom(root) {
+  return { name: (root.attributes.get("Name") ?? "").trim(), scenes: allNamed(root, "Scene").map(sceneFrom) };
+}
+
+function bytesFromBase64(text) {
+  try {
+    return Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+  } catch {
+    throw new PartDamaged();
+  }
+}
+
+async function unpackZeroFilledGzip(bytes, limit) {
+  const filledEnd = bytes.findLastIndex((value) => value !== 0) + 1;
+  const lastEnd = Math.min(bytes.length, filledEnd + GZIP_TRAILER_SIZE);
+  for (let end = filledEnd; end <= lastEnd; end += 1) {
+    try {
+      return (await unpack(new Blob([bytes.subarray(0, end)]), "gzip", limit)).bytes;
+    } catch (error) {
+      if (error instanceof PartTooLarge) throw error;
+    }
+  }
+  throw new PartDamaged();
+}
+
+async function holdsSavedCoordinates(root, limit) {
+  const packed = textAt(root, "cg");
+  if (packed === "") return false;
+  const cache = await unpackZeroFilledGzip(bytesFromBase64(packed), limit);
+  return /<GeoResolution\s[^<>]{0,200}\blt="/.test(decodeText(cache));
+}
+
+function worksheetTableFrom(root) {
+  const count = (name, usual) => Number(root.attributes.get(name) ?? usual);
+  const corners = /^[A-Z]+([0-9]+):[A-Z]+([0-9]+)$/.exec(root.attributes.get("ref") ?? "");
+  const lines = corners ? Number(corners[2]) - Number(corners[1]) + 1 : null;
+  return {
+    name: root.attributes.get("displayName") ?? root.attributes.get("name") ?? "",
+    rows: lines === null ? null : lines - count("headerRowCount", 1) - count("totalsRowCount", 0),
+  };
+}
+
+function modelSourcesFrom(workbook, connections) {
+  const definedNames = new Map(allNamed(workbook, "definedName").map((node) => [node.attributes.get("name"), node.text]));
+  const ranges = new Map();
+  for (const connection of connections ? connections.children : []) {
+    const range = allNamed(connection, "rangePr")[0];
+    if (range) ranges.set(connection.attributes.get("name"), definedNames.get(range.attributes.get("sourceName")));
+  }
+  return new Map(allNamed(workbook, "modelTable").map((node) => [
+    (node.attributes.get("name") ?? "").toLowerCase(),
+    ranges.get(node.attributes.get("connection")),
+  ]));
+}
+
+function locateTable(name, worksheetTables, modelSources, hasModel) {
+  const source = modelSources.get(name.toLowerCase()) ?? name;
+  const table = worksheetTables.get(source.split("[")[0].toLowerCase());
+  if (table) return { name, place: IN_WORKSHEET, rows: table.rows };
+  if (/^[^\[]+!\$?[A-Z]+\$?[0-9]+:\$?[A-Z]+\$?[0-9]+$/.test(source)) return { name, place: IN_WORKSHEET, rows: null };
+  return { name, place: hasModel ? IN_MODEL : NOT_FOUND, rows: null };
+}
+
+function combinePlaces(places) {
+  return [...new Set(places)].join(", ") || NOT_FOUND;
+}
+
+function caseOf(tours, worksheetTables, modelSources, hasModel, hasSavedCoordinates) {
+  const layers = tours.flatMap((tour) => tour.scenes).flatMap((scene) => scene.layers ?? []);
+  const names = new Set(layers.flatMap((layer) => layer.columns).map((column) => column.table).filter(Boolean));
+  const tables = [...names].map((name) => locateTable(name, worksheetTables, modelSources, hasModel));
+  const elsewhere = hasSavedCoordinates ? SAVED : NOT_FOUND;
+  return {
+    tables,
+    rows: combinePlaces(tables.map((table) => table.place)),
+    coordinates: combinePlaces(layers.filter((layer) => layer.columns.length).map((layer) => (layer.hasCoordinateColumns ? COLUMNS : elsewhere))),
+  };
+}
+
+function isPasswordContainer(bytes) {
+  const view = viewOf(bytes);
+  const name = "EncryptedPackage";
+  for (let at = 512; at + 128 <= bytes.length; at += 128) {
+    if ([...name].every((letter, index) => view.getUint16(at + index * 2, true) === letter.charCodeAt(0))) return true;
+  }
+  return false;
+}
+
+async function refuseOtherFormats(blob) {
+  const head = await readBytes(blob, 0, 8);
+  if (startsWithBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+    throw new FileProblem(isPasswordContainer(await readBytes(blob, 0, blob.size)) ? "password" : "oldFormat");
+  }
+  if (!startsWithBytes(head, [0x50, 0x4b])) throw new FileProblem("notWorkbook");
+}
+
+function partNumber(entry) {
+  return Number(/([0-9]+)\.xml$/i.exec(entry.name)[1]);
+}
+
+function partsLike(zip, pattern) {
+  return [...zip.entries.values()].filter((entry) => pattern.test(entry.name)).sort((a, b) => partNumber(a) - partNumber(b));
+}
+
+async function readWorkbook(blob, limit = PART_LIMIT) {
+  await refuseOtherFormats(blob);
+  const zip = await openZip(blob);
+  if (zip.entries.has("xl/workbook.bin")) throw new FileProblem("binaryFormat");
+  if (!zip.entries.has("xl/workbook.xml")) throw new FileProblem("notWorkbook");
+
+  const tooLarge = [];
+  const damaged = [];
+  const attempt = async (entry, use) => {
+    try {
+      return entry ? await use(decodeText(await readPart(zip, entry, limit))) : null;
+    } catch (error) {
+      if (error instanceof PartTooLarge) tooLarge.push(entry.name);
+      else if (error instanceof PartDamaged) damaged.push(entry.name);
+      else throw error;
+      return null;
+    }
+  };
+
+  const tours = [];
+  let hasSavedCoordinates = false;
+  for (const entry of partsLike(zip, /^customXml\/item[0-9]+\.xml$/i)) {
+    await attempt(entry, async (text) => {
+      const name = rootName(text);
+      if (name === "Tour") tours.push(tourFrom(parseXml(text)));
+      if (name === "VisualizationLState" && await holdsSavedCoordinates(parseXml(text), limit)) hasSavedCoordinates = true;
+    });
+  }
+  if (!tours.length) throw new FileProblem(damaged.length ? "damaged" : tooLarge.length ? "noTourInSmallParts" : "noTour");
+
+  const worksheetTables = new Map();
+  for (const entry of partsLike(zip, /^xl\/tables\/table[0-9]+\.xml$/i)) {
+    const table = await attempt(entry, (text) => worksheetTableFrom(parseXml(text)));
+    if (table) worksheetTables.set(table.name.toLowerCase(), table);
+  }
+  const workbook = await attempt(zip.entries.get("xl/workbook.xml"), parseXml);
+  const connections = await attempt(zip.entries.get("xl/connections.xml"), parseXml);
+  const modelSources = workbook ? modelSourcesFrom(workbook, connections) : new Map();
+  const hasModel = [...zip.entries.keys()].some((name) => name.startsWith("xl/model/"));
+  return { tours, ...caseOf(tours, worksheetTables, modelSources, hasModel, hasSavedCoordinates), tooLarge, damaged };
+}
+
+class Markup {
+  constructor(text) {
+    this.text = text;
+  }
+}
+
+const ESCAPES = new Map([["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ['"', "&quot;"], ["'", "&#39;"]]);
+
+function toMarkup(value) {
+  if (value instanceof Markup) return value.text;
+  if (Array.isArray(value)) return value.map(toMarkup).join("");
+  return String(value).replace(/[&<>"']/g, (letter) => ESCAPES.get(letter));
+}
+
+function html(pieces, ...values) {
+  return new Markup(pieces.map((piece, index) => piece + (index < values.length ? toMarkup(values[index]) : "")).join(""));
+}
+
+function secondsText(seconds) {
+  return seconds === null ? "not found" : `${Number(seconds.toFixed(2))} s`;
+}
+
+function layerMarkup(layer) {
+  const byTable = Map.groupBy(layer.columns, (column) => column.table);
+  const lines = [...byTable].map(([table, columns]) => {
+    const names = columns.map((column) => column.column).join(", ");
+    return html`<li>${table ? `${table}: ${names}` : names}</li>`;
+  });
+  return html`<li>${layer.name || "Layer with no name"}${lines.length ? html`<ul>${lines}</ul>` : " (no columns)"}</li>`;
+}
+
+function layersMarkup(layers) {
+  if (layers === null) return "The layers of this scene are damaged.";
+  return layers.length ? html`<ul>${layers.map(layerMarkup)}</ul>` : "none";
+}
+
+function sceneMarkup(scene, index) {
+  const title = `Scene ${index + 1}`;
+  const camera = scene.camera && `latitude ${scene.camera.latitude.toFixed(4)}, longitude ${scene.camera.longitude.toFixed(4)}`;
+  return html`<li>${scene.picture
+    ? html`<img src="${scene.picture}" alt="Saved picture of scene ${index + 1}">`
+    : html`<p class="no-picture">No picture that this page can show</p>`}<h3>${title}</h3><dl>
+<dt>Duration</dt><dd>${secondsText(scene.seconds)}, transition ${secondsText(scene.transitionSeconds)}</dd>
+<dt>Camera</dt><dd>${camera ?? "not found"}</dd>
+<dt>Layers</dt><dd>${layersMarkup(scene.layers)}</dd>
+</dl></li>
+`;
+}
+
+function tourMarkup(tour) {
+  return html`<section><h2>${tour.name || "Tour with no name"}</h2>
+<ol class="scenes">${tour.scenes.map(sceneMarkup)}</ol></section>
+`;
+}
+
+function tableMarkup(table) {
+  const count = table.rows === null ? "" : `, ${table.rows.toLocaleString("en-US")} rows`;
+  return html`<li>${table.name}: ${table.place}${count}</li>`;
+}
+
+function noticeMarkup(sentence, names) {
+  return names.length ? html`<p class="message">${sentence} ${names.join(", ")}</p>` : "";
+}
+
+function renderWorkbook(workbook) {
+  return html`<section class="facts"><dl>
+<dt>Tours</dt><dd>${workbook.tours.length}</dd>
+<dt>Rows</dt><dd>${workbook.rows}<ul>${workbook.tables.map(tableMarkup)}</ul></dd>
+<dt>Coordinates</dt><dd>${workbook.coordinates}</dd>
+</dl></section>
+${noticeMarkup("These parts of the file are larger than 300 MB, and this page did not read them:", workbook.tooLarge)}
+${noticeMarkup("These parts of the file are damaged, and this page did not read them:", workbook.damaged)}
+${workbook.tours.map(tourMarkup)}`.text;
+}
+
+function renderMessage(sentence) {
+  return html`<p class="message">${sentence}</p>`.text;
+}
+
+async function renderFile(blob, limit = PART_LIMIT) {
+  try {
+    return renderWorkbook(await readWorkbook(blob, limit));
+  } catch (error) {
+    return renderMessage(error instanceof FileProblem ? error.message : SENTENCES.unknown);
+  }
+}
+
+function startPage(page) {
+  const result = page.querySelector("#result");
+  const input = page.querySelector("#file");
+  let latest = null;
+  const show = async (file) => {
+    if (!file) return;
+    latest = file;
+    result.innerHTML = renderMessage("The page reads the file.");
+    const markup = await renderFile(file);
+    if (latest === file) result.innerHTML = markup;
+  };
+  input.addEventListener("change", () => show(input.files[0]));
+  page.addEventListener("dragover", (event) => event.preventDefault());
+  page.addEventListener("drop", (event) => {
+    event.preventDefault();
+    show(event.dataTransfer.files[0]);
+  });
+}
+
+if (typeof document !== "undefined") startPage(document);
+</script>
+</body>
+</html>
