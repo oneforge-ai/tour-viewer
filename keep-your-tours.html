@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-VoBrU06csvhlAl2lWMgJhMIenUoS1S7uRHSiHL/iJLg='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“This command is currently disabled” in Excel 3D Maps: keep your tours</title>
+<meta name="description" content="Why Excel for Windows says “This command is currently disabled” for 3D Maps, what stays in your workbook, the dates, and each way to keep a tour.">
+<meta name="license" content="MIT licence, The tour-viewer authors, https://github.com/oneforge-ai/tour-viewer/blob/main/LICENSE">
+<style>
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f6f2, #16191d);
+  --card: light-dark(#ffffff, #1f2429);
+  --ink: light-dark(#1d2329, #e8e6e1);
+  --quiet: light-dark(#59636d, #a3adb7);
+  --line: light-dark(#d9d6cd, #363d45);
+  --accent: light-dark(#0b6b5d, #6fd0bd);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 68rem;
+  padding: 2rem 1.25rem 4rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.55 system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+h1 { margin: 0 0 1rem; max-width: 46rem; font-size: 1.9rem; line-height: 1.25; }
+h2 { margin: 2.5rem 0 0.75rem; font-size: 1.35rem; }
+p, main > ul, main > ol { max-width: 42rem; }
+li { margin-bottom: 0.4rem; }
+a { color: var(--accent); }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.answer {
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 0.6rem;
+  background: var(--card);
+  font-size: 1.1rem;
+}
+table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 0.95rem; }
+th, td { padding: 0.6rem 0.75rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { color: var(--quiet); }
+footer { margin-top: 3rem; border-top: 1px solid var(--line); color: var(--quiet); }
+@media (max-width: 48rem) {
+  h1 { font-size: 1.5rem; }
+  table, tbody, tr, th, td { display: block; }
+  table { background: none; }
+  thead { display: none; }
+  tbody tr { margin-bottom: 1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--card); }
+  tbody th, td { border: 0; }
+  tbody th { padding-bottom: 0; font-size: 1.05rem; }
+  td::before { content: attr(data-label); display: block; color: var(--quiet); font-size: 0.85rem; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1><a href="https://support.microsoft.com/en-us/excel/3d-maps-is-disabled-by-default-in-excel-for-windows">“This command is currently disabled”</a> in Excel 3D Maps: how to keep your tours</h1>
+<p class="answer">The message comes because the Microsoft security update of December 8, 2026 turns 3D Maps off by default in Excel for Windows. Your workbook still opens, and the update does not remove its data. Today you can see the saved scenes of a tour in <a href="index.html">Tour viewer</a> with no Excel, or you can turn 3D Maps on again, with a security risk, and export the tour as a video.</p>
+
+<h2>The dates</h2>
+<ul>
+<li><strong>December 8, 2026:</strong> the update turns 3D Maps off by default in Excel for Microsoft 365, Excel 2024, Excel 2021, and Excel 2019.</li>
+<li><strong>Mid-March 2027:</strong> Microsoft plans to begin to retire 3D Maps from Excel for Microsoft 365. The time can be different for each update channel. After Microsoft retires it, you cannot turn 3D Maps on again, or open, play, edit, or export a tour.</li>
+<li><strong>Excel 2024, 2021, and 2019:</strong> 3D Maps stays in the program, but it will stop working, because Microsoft also retires the Bing Maps services it uses. The Microsoft pages give no separate date for these versions.</li>
+</ul>
+<p>Videos and pictures exported before are not affected.</p>
+
+<h2>The ways to keep a tour</h2>
+<p>The video is the best copy of a tour. Make it while it is still possible. Microsoft says that you cannot convert a tour automatically into a map chart or a different format.</p>
+<table role="table">
+<thead role="rowgroup">
+<tr role="row"><th role="columnheader" scope="col">Way</th><th role="columnheader" scope="col">What it keeps</th><th role="columnheader" scope="col">What it loses</th><th role="columnheader" scope="col">What it needs</th><th role="columnheader" scope="col">Until when</th></tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">A video of the tour</th>
+<td role="cell" data-label="What it keeps">The tour as it plays, in an MP4 file that plays without Excel.</td>
+<td role="cell" data-label="What it loses">You cannot edit the tour in a video.</td>
+<td role="cell" data-label="What it needs">Excel for Windows with 3D Maps turned on, and an internet connection.</td>
+<td role="cell" data-label="Until when">Until Microsoft retires 3D Maps. The plan is from mid-March 2027.</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row">A picture of each scene</th>
+<td role="cell" data-label="What it keeps">One still picture of each scene you capture.</td>
+<td role="cell" data-label="What it loses">The movement in a scene and between scenes.</td>
+<td role="cell" data-label="What it needs">As for a video.</td>
+<td role="cell" data-label="Until when">As for a video.</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="index.html">Tour viewer</a></th>
+<td role="cell" data-label="What it keeps">The name and the description of each tour, its scenes in order with their names, the text of the visible text boxes, the small picture Excel saved for each scene, the durations, the camera position on the globe, the layers with their columns, and, for some layers, a simple map of the points. The button “Save these tours as one HTML file” keeps all this in one file that opens without Tour viewer.</td>
+<td role="cell" data-label="What it loses">The movement, the legends, the charts, and the colors, heights, and times on the map. The small picture can show a part of them.</td>
+<td role="cell" data-label="What it needs">A current browser, and the .xlsx or .xlsm file. Drop an .xlsm file on the page: the file dialog shows only .xlsx files. No Excel, and no change of the registry.</td>
+<td role="cell" data-label="Until when">No end date. It does not use Excel or an online map.</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row">A new map from the rows</th>
+<td role="cell" data-label="What it keeps">Your data by region, for example by country, state, or postal code, in a map chart of Excel.</td>
+<td role="cell" data-label="What it loses">The tour and the 3D view. A map chart does not support latitude and longitude, or street addresses.</td>
+<td role="cell" data-label="What it needs">A version of Excel with map charts, and an internet connection to make the map. See <a href="https://support.microsoft.com/en-us/excel/create-a-map-chart-in-excel">Create a Map chart in Excel</a>.</td>
+<td role="cell" data-label="Until when">The two Microsoft pages below give no end date for map charts.</td>
+</tr>
+</tbody>
+</table>
+
+<h2>First, keep a copy of the workbook</h2>
+<p>Copy the file, and do not change the copy. We did not test if Excel keeps a tour when it saves a workbook while 3D Maps is off.</p>
+
+<h2>If you want the video</h2>
+<ol>
+<li>If your organization manages your computer, ask your IT administrator first.</li>
+<li>Read the Microsoft page <a href="https://support.microsoft.com/en-us/excel/3d-maps-is-disabled-by-default-in-excel-for-windows">3D Maps is disabled by default in Excel for Windows</a>. It gives the registry value that turns 3D Maps on again. Microsoft does not recommend this change. It warns that the change “removes the protection that this security update provides and doesn't resolve the underlying vulnerabilities”.</li>
+<li>Do it only if you need the tour and you trust the source of the file.</li>
+<li>Export the tour. The Microsoft page <a href="https://support.microsoft.com/en-us/excel/3d-maps-is-being-retired-from-excel-for-windows">3D Maps is being retired from Excel for Windows</a> has the steps for a video and for pictures.</li>
+<li>Then restore the default protection. The first page says how.</li>
+</ol>
+
+<h2>What Tour viewer cannot do</h2>
+<p><a href="index.html">Tour viewer</a> is one HTML page. Your file stays on your computer: the page sends nothing to a server.</p>
+<ul>
+<li>It does not play a tour.</li>
+<li>It draws a map only for a visible layer with columns for latitude and longitude, and rows in a worksheet. A layer with only names of places gets no map.</li>
+<li>It does not draw a custom map, for example a floor plan.</li>
+<li>The saved pictures are small: 212&nbsp;×&nbsp;117&nbsp;pixels in each of the 17 workbooks with a tour we tested.</li>
+<li>It does not list the rows. It says where they are.</li>
+<li>It does not read .xls files, .xlsb files, files with a password, or a part of a file that is larger than 300 MB after unpacking.</li>
+<li>It cannot show a tour that is not saved in the workbook.</li>
+</ul>
+</main>
+<footer>
+<p>The facts about 3D Maps come from the two Microsoft pages in “If you want the video”. We read them on December 24, 2026. Microsoft can change its dates.</p>
+<p>Tour viewer is not affiliated with Microsoft. Excel is a trademark of Microsoft.</p>
+<p>AI agents wrote this guide and Tour viewer, and no person read each line.</p>
+</footer>
+</body>
+</html>
