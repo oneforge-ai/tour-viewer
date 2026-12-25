@@ -24,12 +24,13 @@ For Excel in Microsoft 365, Microsoft plans to start the retirement in the middl
 
 This script reads the workbook, and it changes nothing in it. It writes one PNG file for each scene.
 
-1. Make a new folder. Put the copy of the workbook into it. Give the copy the name `my-workbook.xlsx`, also if it was an .xlsm or .xlsb file. A possible cause of an error, not tested: Windows can hide the end `.xlsx`, and you get `my-workbook.xlsx.xlsx`.
+1. Make a new folder. Put the copy of the workbook into it. Windows can hide the end of a file name, such as `.xlsx`. To see it, select "View", "Show", and "File name extensions" in the File Explorer. These words are from [a page of Microsoft](https://support.microsoft.com/en-us/windows/common-file-name-extensions-in-windows-da4a4430-8e76-89c5-59f7-1cdbbc75cb01). Nobody tested them on Windows. Then give the copy the name `my-workbook.xlsx`, also if it was an .xlsm or .xlsb file. If the script cannot find the file, look for a name with two ends, such as `my-workbook.xlsx.xlsm`. Remove the second end.
 2. Open PowerShell in this folder: in the File Explorer, open the folder, type `powershell` into the address bar, and press Enter. We did not test this step on Windows.
 3. Paste this text, and press Enter:
 
 ```powershell
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$file = $zip = $scenes = $null
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
 $scenes = foreach ($part in $zip.get_Entries()) {
@@ -75,7 +76,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-The column "Picture" has the name of each file. If it prints nothing, and no error, the workbook holds no tour. After an error, the workbook can still hold a tour, so keep the file. The column "Name" is empty when the author gave the scene no name.
+The column "Picture" has the name of each file. If it prints nothing, and no error, the workbook holds no tour. After an error, the workbook can still hold a tour, so keep the file. The script can also print nothing for a damaged file that holds a tour. So keep the file also when it prints nothing. The column "Name" is empty when the author gave the scene no name.
 
 We ran the script with PowerShell 7.5 on Linux, on 32 public workbooks. 29 of them have a tour, and the script wrote each of their 56 pictures. We did not test it on Windows. It does not read .xls files, or a file with a password.
 

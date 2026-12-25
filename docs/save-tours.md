@@ -15,6 +15,8 @@ The script changes no workbook, it does not start Excel, and it sends nothing to
    Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
    ```
 
+   If PowerShell asks a question, type the letter for "Yes" (`Y` in English), and press Enter. Nobody tested these lines on Windows, so we did not see this question.
+
 2. Give the folder with the workbooks, and a name for the result folder. The script makes this folder, so nothing with this name can exist:
 
    ```powershell
@@ -144,6 +146,8 @@ A test of the limits makes small files that hold very much data. It needs approx
 ```
 docker run --rm --init --network none --cpus 4 --user $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/page:ro mcr.microsoft.com/powershell:7.5-ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81 pwsh -NoProfile -File /page/test/save-tours-limits.ps1
 ```
+
+A third test, `test/save-tours-again.ps1`, checks the list of missing things, the sentence about a cut text, and the limit of one workbook. Its command has the same form.
 
 The next one opens the result of the first test in Chromium and in Firefox. `<library>` is the same folder as in [the tests](tests.md):
 

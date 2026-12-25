@@ -24,12 +24,13 @@ Microsoft 365 の Excel では、Microsoft は 2027 年 3 月中旬に廃止を�
 
 このスクリプトはブックを読み取るだけで、ブックの内容は何も変更しません。シーンごとに PNG ファイルを 1 つ書き出します。
 
-1. 新しいフォルダーを作り、ブックのコピーを入れてください。元が .xlsm ファイルや .xlsb ファイルの場合も、コピーの名前を `my-workbook.xlsx` にしてください。エラーの原因として考えられること(未テスト): Windows が拡張子 `.xlsx` を表示しない場合があり、名前が `my-workbook.xlsx.xlsx` になることがあります。
+1. 新しいフォルダーを作り、ブックのコピーを入れてください。Windows は `.xlsx` などの拡張子を表示しない場合があります。表示するには、エクスプローラーで「表示」、「表示」、「ファイル名拡張子」の順に選択してください。この操作は [Microsoft のページ](https://support.microsoft.com/ja-jp/windows/common-file-name-extensions-in-windows-da4a4430-8e76-89c5-59f7-1cdbbc75cb01) によるもので、Windows では誰もテストしていません。次に、元が .xlsm ファイルや .xlsb ファイルの場合も、コピーの名前を `my-workbook.xlsx` にしてください。スクリプトがファイルを見つけられない場合は、`my-workbook.xlsx.xlsm` のように拡張子が 2 つ付いた名前がないか確認し、2 つ目の拡張子を削除してください。
 2. このフォルダーで PowerShell を開いてください。エクスプローラーでこのフォルダーを開き、アドレス バーに `powershell` と入力して、Enter キーを押します。この手順は Windows ではテストしていません。
 3. 次のテキストを貼り付けて、Enter キーを押してください。
 
 ```powershell
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$file = $zip = $scenes = $null
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
 $scenes = foreach ($part in $zip.get_Entries()) {
@@ -75,7 +76,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-「Picture」列には各ファイルの名前が入ります。何も表示されず、エラーも表示されない場合、そのブックにツアーは入っていません。エラーが表示された場合は、ブックにツアーが入っている可能性があるので、ファイルを残しておいてください。作成者がシーンに名前を付けていない場合、「Name」列は空です。
+「Picture」列には各ファイルの名前が入ります。何も表示されず、エラーも表示されない場合、そのブックにツアーは入っていません。エラーが表示された場合は、ブックにツアーが入っている可能性があるので、ファイルを残しておいてください。ツアーが入っているブックでも、ファイルが壊れていると、何も表示されないことがあります。そのため、何も表示されない場合も、ファイルを残しておいてください。作成者がシーンに名前を付けていない場合、「Name」列は空です。
 
 私たちは Linux 上の PowerShell 7.5 で、公開されている 32 個のブックに対してこのスクリプトを実行しました。そのうち 29 個にツアーがあり、スクリプトは 56 枚の画像をすべて書き出しました。Windows ではテストしていません。.xls ファイルとパスワード付きのファイルは読み取れません。
 

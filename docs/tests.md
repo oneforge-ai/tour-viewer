@@ -29,9 +29,11 @@ These tests need Node 24, and they need no package:
     node test/page-sentences.mjs
     node test/heavy-parts.mjs
     node test/model-tables.mjs
+    node test/model-sources.mjs
     node test/empty-rows.mjs
     node test/long-texts.mjs
     node test/help-pages.mjs
+    node test/help-sentences.mjs
     node test/limits.mjs
     node test/changed-workbooks.mjs
 
@@ -58,6 +60,7 @@ These tests need Node 24, and they need no package:
 | `page-sentences.mjs` | the sentence for a file with a password, and the names of parts in a notice |
 | `heavy-parts.mjs` | small files with very much data: each one is ready in 20 seconds with 4 GB of memory. The test needs approximately 8 GB of free memory. |
 | `model-tables.mjs` | the worksheet rows of a table of the data model: its source, a query of a different database, and damaged connections |
+| `model-sources.mjs` | the second table of a model table: when its rows give the map, a range on a deleted worksheet, and the sentence about damaged connections |
 | `empty-rows.mjs` | cells with an empty text, and the count of rows of a table to the last row of the worksheet |
 | `long-texts.mjs` | very long texts, a long question in the saved places, and a large tour with many columns. It needs approximately 8 GB of free memory. |
 | `help-pages.mjs` | the four help pages about a tour without Excel, and the sentences about Windows |
@@ -117,8 +120,8 @@ For the other checks, change only the end of the command, after `node`:
 
 ## The other commands
 
-- [save-tours.md](save-tours.md) has the three tests of `Save-Tours.ps1`: `test/save-tours.ps1`, `test/save-tours-limits.ps1`, and `test/save-tours-browsers.mjs`.
-- `test/way-2.ps1` tests the script of the four help pages with a good and with a damaged workbook. Use the command of `test/save-tours-limits.ps1`, and change only the name of the file.
+- [save-tours.md](save-tours.md) has the four tests of `Save-Tours.ps1`: `test/save-tours.ps1`, `test/save-tours-limits.ps1`, `test/save-tours-again.ps1`, and `test/save-tours-browsers.mjs`.
+- `test/way-2.ps1` tests the script of the four help pages with a good and with a damaged workbook. `test/way-2-again.ps1` runs it two times in one window. Use the command of `test/save-tours-limits.ps1`, and change only the name of the file.
 - [find-tours.md](find-tours.md) has the three tests of `Find-Tours.ps1`: `test/find-tours.ps1`, `test/find-tours-changed.ps1`, and `test/find-tours-read-error.ps1`. It also names `test/refused-read.ps1`, which tests the two scripts.
 - [map-data.md](map-data.md) has the check of the land and the borders.
 - [example/README.md](../example/README.md) has the command that makes the example workbook.

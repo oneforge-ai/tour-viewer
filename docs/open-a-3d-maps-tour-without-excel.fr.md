@@ -24,12 +24,13 @@ Dans Excel pour Microsoft 365, Microsoft prévoit de commencer le retrait à la 
 
 Ce script lit le classeur et n'y change rien. Il écrit un fichier PNG pour chaque scène.
 
-1. Créez un nouveau dossier. Mettez-y la copie du classeur. Donnez à la copie le nom `my-workbook.xlsx`, même si c'était un fichier .xlsm ou .xlsb. Une cause d'erreur possible, non testée : Windows peut masquer l'extension `.xlsx`, et vous obtenez `my-workbook.xlsx.xlsx`.
+1. Créez un nouveau dossier. Mettez-y la copie du classeur. Windows peut masquer l'extension d'un nom de fichier, par exemple `.xlsx`. Pour la voir, sélectionnez « Afficher », encore « Afficher », puis « Extensions de noms de fichiers » dans l'Explorateur de fichiers. Ces mots viennent d'[une page de Microsoft](https://support.microsoft.com/fr-fr/windows/common-file-name-extensions-in-windows-da4a4430-8e76-89c5-59f7-1cdbbc75cb01). Personne ne les a testés sous Windows. Donnez ensuite à la copie le nom `my-workbook.xlsx`, même si c'était un fichier .xlsm ou .xlsb. Si le script ne trouve pas le fichier, cherchez un nom avec deux extensions, par exemple `my-workbook.xlsx.xlsm`. Supprimez la deuxième extension.
 2. Ouvrez PowerShell dans ce dossier : ouvrez le dossier dans l'Explorateur de fichiers, tapez `powershell` dans la barre d'adresse, puis appuyez sur Entrée. Nous n'avons pas testé cette étape sous Windows.
 3. Collez ce texte, puis appuyez sur Entrée :
 
 ```powershell
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$file = $zip = $scenes = $null
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
 $scenes = foreach ($part in $zip.get_Entries()) {
@@ -75,7 +76,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-La colonne « Picture » contient le nom de chaque fichier. Si le script n'affiche rien, pas même une erreur, le classeur ne contient aucune visite guidée. Après une erreur, le classeur peut quand même contenir une visite guidée : gardez donc le fichier. La colonne « Name » est vide quand l'auteur n'a pas donné de nom à la scène.
+La colonne « Picture » contient le nom de chaque fichier. Si le script n'affiche rien, pas même une erreur, le classeur ne contient aucune visite guidée. Après une erreur, le classeur peut quand même contenir une visite guidée : gardez donc le fichier. Le script peut aussi ne rien afficher pour un fichier endommagé qui contient une visite guidée. Gardez donc aussi le fichier quand il n'affiche rien. La colonne « Name » est vide quand l'auteur n'a pas donné de nom à la scène.
 
 Nous avons exécuté le script avec PowerShell 7.5 sous Linux, sur 32 classeurs publics. 29 d'entre eux contiennent une visite guidée, et le script a écrit chacune de leurs 56 images. Nous ne l'avons pas testé sous Windows. Il ne lit pas les fichiers .xls, ni un fichier protégé par un mot de passe.
 

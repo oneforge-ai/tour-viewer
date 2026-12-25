@@ -35,7 +35,7 @@ If Excel says "This command is currently disabled" for 3D Maps, read `keep-your-
 
 ## Does my file stay on my computer?
 
-Yes. The page reads the file in your browser, and it sends nothing to a server. One line of the page tells the browser that the page can load nothing from a server and can connect to no server. You do not have to believe this: [Check it yourself](docs/check-it-yourself.md) gives three ways.
+Yes. The page reads the file in your browser, and it sends nothing to a server. You do not have to believe this: [Check it yourself](docs/check-it-yourself.md) gives three ways. One line of the page tells the browser to load nothing from a server. This line does not stop each kind of connection, and the same document names its limits.
 
 ## What the page shows
 
@@ -84,6 +84,7 @@ If the workbook holds saved places, the button "Save the places and their coordi
 - It does not draw a custom map or the points on it.
 - It does not show the legends, the 2D charts, the time labels, the flat map, and the camera effects of a tour. It only names them.
 - It does not list the rows. It says where they are.
+- The count of the rows with no valid coordinates can be too high for a workbook with more than 50 MB of shared texts, if the table has cells with an empty text. The map is correct.
 - "saved by Excel" means that the file holds saved coordinates. It does not mean that each place has them.
 - It does not read a part of the file that is larger than 300 MB after unpacking.
 - It draws at most 10,000,000 points of one file, and it shows at most approximately 75 MB of saved pictures.

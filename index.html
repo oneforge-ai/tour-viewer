@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+e5iazkRs0RdDVXxQQOZwc5aH0BKRx8T6J2hLaGNhqU='; style-src 'sha256-S7DWFCnc+baOA446kK6hmfHerJXTxguRzYtMTLo0VQ0='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7g8xEq1RYTGu+gE8XNVdWRark8fope1JhT+SZEFByRo='; style-src 'sha256-S7DWFCnc+baOA446kK6hmfHerJXTxguRzYtMTLo0VQ0='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tour viewer</title>
 <style>
@@ -241,6 +241,7 @@ const X_AND_Y = "X and Y columns";
 const SAVED = "saved by Excel";
 const NOT_FOUND = "not found";
 const NO_WORKSHEET_SOURCE = "";
+const DELETED_WORKSHEET = "#REF";
 const WORKSHEET_CONNECTION = /^(?:WorksheetConnection|LinkedTable)_/;
 const SAVED_PLACES_TITLE = "Places that Excel saved";
 const COPY_NOTE = "This file has only a map of the places, with no names and no exact coordinates.";
@@ -962,14 +963,16 @@ function modelSourcesFrom(workbook, connections, worksheetTables, areConnections
   return new Map(allNamed(workbook, "modelTable").map((node) => {
     const name = (node.attributes.get("name") ?? "").toLowerCase();
     const connectionName = node.attributes.get("connection");
-    const source = areConnectionsLost ? sourceWithNoConnections(connectionName) : sources.get(connectionName);
-    return [name, isInWorksheet(source, worksheetTables) ? source : shownInWorksheet.get(name) ?? source];
+    const own = areConnectionsLost ? sourceWithNoConnections(connectionName) : sources.get(connectionName);
+    const shown = shownInWorksheet.get(name);
+    const inWorksheet = [own, shown].filter((source) => isInWorksheet(source, worksheetTables));
+    return [name, inWorksheet.length ? inWorksheet : [shown ?? own ?? name]];
   }));
 }
 
 function rangeFrom(source) {
   const parts = /^([^\[]+)!([^!]+)$/.exec(source);
-  const area = parts && areaFrom(parts[2], 1, 0);
+  const area = parts && parts[1] !== DELETED_WORKSHEET && areaFrom(parts[2], 1, 0);
   return area && { sheet: parts[1].replace(/^'([^]*)'$/, "$1").replaceAll("''", "'"), area };
 }
 
@@ -983,12 +986,12 @@ function isInWorksheet(source = NO_WORKSHEET_SOURCE, worksheetTables) {
   return Boolean(table || range);
 }
 
-function sourceOfRows(name, worksheetTables, modelSources) {
-  return rowsAt(modelSources.get(name.toLowerCase()) ?? name, worksheetTables);
+function sourcesOfRows(name, worksheetTables, modelSources) {
+  return (modelSources.get(name.toLowerCase()) ?? [name]).map((source) => rowsAt(source, worksheetTables));
 }
 
 function locateTable(name, worksheetTables, modelSources, hasModel) {
-  const { table, range } = sourceOfRows(name, worksheetTables, modelSources);
+  const [{ table, range }] = sourcesOfRows(name, worksheetTables, modelSources);
   if (table) return { name, place: IN_WORKSHEET, rows: table.rows };
   if (range) return { name, place: IN_WORKSHEET, rows: null };
   return { name, place: hasModel ? IN_MODEL : NOT_FOUND, rows: null };
@@ -1331,19 +1334,27 @@ function pointReader({ zip, attempt, targetsOfWorkbook, sharedTextsPart, workboo
     const empty = laterTexts.length ? await emptyTexts() : new Set();
     return laterTexts.reduce((last, [index, row]) => (empty.has(index) ? last : Math.max(last, row)), usedRows) - latitudes.length;
   };
-  const readColumns = async (latitude, longitude) => {
-    const { table, range } = sourceOfRows(latitude.table, worksheetTables, modelSources);
+  const readSource = async ({ table, range }, sourceKey, latitude, longitude) => {
     const area = table ? table.area : range?.area;
     if (!area) return { problem: hasModel ? NO_POINTS.inModel : NO_POINTS.notFound };
     const sheet = zip.entries.get(table ? (await sheetsOfTables()).get(table.part) : sheetWithName(range.sheet));
     if (!sheet) return { problem: NO_POINTS.noWorksheet };
-    const names = table?.columns.length ? table.columns : await once(`names ${latitude.table.toLowerCase()}`, async () => (await namesInHeader(sheet, area)).map(comparableName));
+    const names = table?.columns.length ? table.columns : await once(`names ${sourceKey}`, async () => (await namesInHeader(sheet, area)).map(comparableName));
     const [latitudeColumn, longitudeColumn] = [latitude, longitude].map((source) => names.indexOf(comparableName(source.column)));
     if (latitudeColumn < 0 || longitudeColumn < 0) return { problem: NO_POINTS.noSuchColumns };
     const points = await attempt(sheet, (text, limits) => pointsFrom(text, limits, area, area.firstColumn + latitudeColumn, area.firstColumn + longitudeColumn));
     if (!points) return { problem: NO_POINTS.noWorksheet };
     if (!points.latitudes.length) return { problem: NO_POINTS.noCoordinates };
     return { points: { latitudes: points.latitudes, longitudes: points.longitudes, missing: await countMissing(points) } };
+  };
+  const readColumns = async (latitude, longitude) => {
+    const problems = [];
+    for (const [index, source] of sourcesOfRows(latitude.table, worksheetTables, modelSources).entries()) {
+      const read = await readSource(source, `${index} ${latitude.table.toLowerCase()}`, latitude, longitude);
+      if (read.points) return read;
+      problems.push(read);
+    }
+    return problems[0];
   };
   let different = 0;
   const readDifferent = (latitude, longitude) => {
@@ -1535,14 +1546,16 @@ async function readWorkbook(blob, limit = PART_LIMIT, pace = new Pace()) {
   const connectionsPart = linkedPartOf(linksOfWorkbook, "connections") ?? "xl/connections.xml";
   const sharedTextsPart = linkedPartOf(linksOfWorkbook, "sharedStrings") ?? "xl/sharedstrings.xml";
   const connections = await attempt(zip.entries.get(connectionsPart), (text) => parseXml(text, limits, true));
-  const modelSources = workbook ? modelSourcesFrom(workbook, connections, worksheetTables, !connections && zip.entries.has(connectionsPart)) : new Map();
+  const areConnectionsLost = !connections && zip.entries.has(connectionsPart);
+  const modelSources = workbook ? modelSourcesFrom(workbook, connections, worksheetTables, areConnectionsLost) : new Map();
   const hasModel = [...zip.entries.keys()].some((name) => name.startsWith("xl/model/"));
   const maps = await mapsFrom(pointLayers, pointReader({ zip, attempt, targetsOfWorkbook: targetsById(linksOfWorkbook), sharedTextsPart, workbook, worksheetTables, modelSources, hasModel }));
   const places = [];
   for (const { entry, packed } of packedPlaces) {
     for (const place of await guard(entry, () => savedPlacesFrom(packed, limits)) ?? []) places.push(place);
   }
-  return { tours, texts, sceneFacts, forms, maps, places, ...caseOf(tours, pointLayers, worksheetTables, modelSources, hasModel, places.length > 0), tooLarge, tooMuch: [...tooMuch], damaged };
+  const canShowOtherTable = areConnectionsLost && modelSources.size > 0 && maps.flat(3).some((map) => map.points);
+  return { tours, texts, sceneFacts, forms, maps, places, canShowOtherTable, ...caseOf(tours, pointLayers, worksheetTables, modelSources, hasModel, places.length > 0), tooLarge, tooMuch: [...tooMuch], damaged };
 }
 
 const PLACE_COLUMNS = [
@@ -1957,10 +1970,12 @@ function renderFacts(workbook, button = "") {
 `.text;
 }
 
+const OTHER_TABLE_NOTICE = html`<p class="message">This page could not read the list of the data connections. So a map of a layer can show the rows of a different table.</p>`;
+
 function renderNotices(workbook) {
   return html`${noticeMarkup("These parts of the file are larger than 300 MB, and this page did not read them:", workbook.tooLarge)}
 ${noticeMarkup("The file holds more data than this page can read, and this page did not read these parts:", workbook.tooMuch)}
-${noticeMarkup("These parts of the file are damaged, and this page did not read them:", workbook.damaged)}
+${noticeMarkup("These parts of the file are damaged, and this page did not read them:", workbook.damaged)}${workbook.canShowOtherTable ? OTHER_TABLE_NOTICE : ""}
 `.text;
 }
 

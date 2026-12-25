@@ -89,12 +89,16 @@ class KnownProblem : System.Exception {
     KnownProblem([string]$Message) : base($Message) { }
 }
 
-function Read-Bytes($Stream) {
+function Read-Bytes($Stream, $Left) {
     $memory = New-Object System.IO.MemoryStream
     $buffer = New-Object byte[] 81920
-    while (($size = $Stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
-        $memory.Write($buffer, 0, $size)
-        if ($memory.Length -gt $PartLimit) { throw [KnownProblem]::new("is larger than $($PartLimit / 1000000) MB") }
+    try {
+        while (($size = $Stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            $memory.Write($buffer, 0, $size)
+            if ($memory.Length -gt $PartLimit) { throw [KnownProblem]::new("is larger than $($PartLimit / 1000000) MB") }
+        }
+    } finally {
+        $Left.Bytes -= $memory.Length
     }
     , $memory.ToArray()
 }
@@ -227,8 +231,7 @@ function Read-Places($Document, $Left, $Problems) {
     if ($bytes.Length -le $headerLength -or [System.BitConverter]::ToString($bytes, 0, 4) -ne '1F-8B-08-00') { throw [KnownProblem]::new('is damaged') }
     $memory = New-Object System.IO.MemoryStream($bytes, $headerLength, ($bytes.Length - $headerLength))
     $stream = New-Object System.IO.Compression.DeflateStream($memory, [System.IO.Compression.CompressionMode]::Decompress)
-    $content = Read-Bytes $stream
-    $Left.Bytes -= $content.Length
+    $content = Read-Bytes $stream $Left
     if ($Left.Bytes -lt 0) { throw [KnownProblem]::new($TooMuchData) }
     foreach ($answer in Get-Nodes (ConvertTo-Document (ConvertTo-Text $content)) 'GeoResolution') {
         if ($Left.Places -le 0) {
@@ -273,8 +276,7 @@ function Read-Workbook([string]$Path, [string]$KnownProblems) {
                 if (-not $rootName) { continue }
                 if ($left.Bytes -le 0) { throw [KnownProblem]::new($TooMuchData) }
                 $partStream = $part.Open()
-                try { $bytes = Read-Bytes $partStream } finally { $partStream.Dispose() }
-                $left.Bytes -= $bytes.Length
+                try { $bytes = Read-Bytes $partStream $left } finally { $partStream.Dispose() }
                 $document = ConvertTo-Document (ConvertTo-Text $bytes)
                 if ($rootName -ceq 'Tour' -and $document.get_DocumentElement().get_NamespaceURI() -like $TourNamespaces) {
                     $result.Tours.Add((Read-Tour $document ($result.Tours.Count + 1) $result.Problems))
@@ -350,7 +352,7 @@ function ConvertTo-Markup([string]$Text) { [System.Net.WebUtility]::HtmlEncode($
 
 function ConvertTo-ShortMarkup([string]$Text, [int]$Limit) {
     if ($Text.Length -le $Limit) { return "<bdi>$(ConvertTo-Markup $Text)</bdi>" }
-    "<bdi>$(ConvertTo-Markup $Text.Substring(0, $Limit))</bdi> (the full text is in scenes.csv)"
+    "<bdi>$(ConvertTo-Markup $Text.Substring(0, $Limit))</bdi> (scenes.csv can have the full text)"
 }
 
 function Get-TourMarkup($Tour, [int]$TourNumber, [string]$Address) {
@@ -492,7 +494,7 @@ function Save-Row($Row) {
         try {
             $workbook = Read-Workbook $Row.Path $Row.Problem
             foreach ($problem in $workbook.Problems) { $reasons.Add($problem) }
-            $namedParts = @($reasons | Where-Object { $_ -match $NamedPart }).Count
+            $namedParts = @($workbook.Problems | Where-Object { $_ -match $NamedPart }).Count
             if ($tours - $workbook.Tours.Count -gt $namedParts) { $reasons.Add("Find-Tours.ps1 counted $tours tours, and this script found $($workbook.Tours.Count)") }
             if ($workbook.Tours.Count) {
                 $entry = Write-Workbook $workbook $relativePath $Row.Path $reasons

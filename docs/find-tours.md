@@ -17,6 +17,8 @@ The script only reads. It writes no file, it does not start Excel, and it sends 
    Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
    ```
 
+   If PowerShell asks a question, type the letter for "Yes" (`Y` in English), and press Enter. Nobody tested these lines on Windows, so we did not see this question.
+
 4. Start the script with the folder that you want to search:
 
    ```powershell

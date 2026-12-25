@@ -24,12 +24,13 @@ In Excel für Microsoft 365 will Microsoft Mitte März 2027 mit der Einstellung 
 
 Dieses Skript liest die Arbeitsmappe und ändert nichts darin. Es schreibt für jede Szene eine PNG-Datei.
 
-1. Legen Sie einen neuen Ordner an. Legen Sie die Kopie der Arbeitsmappe hinein. Geben Sie der Kopie den Namen `my-workbook.xlsx`, auch wenn sie eine .xlsm- oder .xlsb-Datei war. Eine mögliche Fehlerursache, nicht getestet: Windows kann die Endung `.xlsx` ausblenden, und dann heißt die Datei `my-workbook.xlsx.xlsx`.
+1. Legen Sie einen neuen Ordner an. Legen Sie die Kopie der Arbeitsmappe hinein. Windows kann die Endung eines Dateinamens ausblenden, zum Beispiel `.xlsx`. Um sie zu sehen, wählen Sie im Datei-Explorer „Ansicht“, „Anzeigen“ und „Dateinamenerweiterungen“. Diese Wörter stammen von [einer Seite von Microsoft](https://support.microsoft.com/de-de/windows/common-file-name-extensions-in-windows-da4a4430-8e76-89c5-59f7-1cdbbc75cb01). Unter Windows hat sie niemand getestet. Geben Sie dann der Kopie den Namen `my-workbook.xlsx`, auch wenn sie eine .xlsm- oder .xlsb-Datei war. Wenn das Skript die Datei nicht findet, suchen Sie nach einem Namen mit zwei Endungen, zum Beispiel `my-workbook.xlsx.xlsm`. Entfernen Sie die zweite Endung.
 2. Öffnen Sie PowerShell in diesem Ordner: Öffnen Sie den Ordner im Datei-Explorer, geben Sie `powershell` in die Adressleiste ein, und drücken Sie die Eingabetaste. Diesen Schritt haben wir unter Windows nicht getestet.
 3. Fügen Sie diesen Text ein, und drücken Sie die Eingabetaste:
 
 ```powershell
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$file = $zip = $scenes = $null
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
 $scenes = foreach ($part in $zip.get_Entries()) {
@@ -75,7 +76,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-In der Spalte „Picture“ steht der Name jeder Datei. Wenn das Skript nichts ausgibt, auch keinen Fehler, enthält die Arbeitsmappe keine Tour. Nach einem Fehler kann die Arbeitsmappe trotzdem eine Tour enthalten. Behalten Sie deshalb die Datei. Die Spalte „Name“ ist leer, wenn der Autor der Szene keinen Namen gegeben hat.
+In der Spalte „Picture“ steht der Name jeder Datei. Wenn das Skript nichts ausgibt, auch keinen Fehler, enthält die Arbeitsmappe keine Tour. Nach einem Fehler kann die Arbeitsmappe trotzdem eine Tour enthalten. Behalten Sie deshalb die Datei. Das Skript kann auch bei einer beschädigten Datei, die eine Tour enthält, nichts ausgeben. Behalten Sie die Datei deshalb auch, wenn es nichts ausgibt. Die Spalte „Name“ ist leer, wenn der Autor der Szene keinen Namen gegeben hat.
 
 Wir haben das Skript mit PowerShell 7.5 unter Linux mit 32 öffentlichen Arbeitsmappen ausgeführt. 29 davon enthalten eine Tour, und das Skript hat jedes ihrer 56 Bilder geschrieben. Unter Windows haben wir es nicht getestet. Es liest keine .xls-Dateien und keine Datei mit einem Kennwort.
 
