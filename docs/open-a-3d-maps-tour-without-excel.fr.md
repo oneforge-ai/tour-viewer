@@ -32,7 +32,7 @@ Ce script lit le classeur et n'y change rien. Il écrit un fichier PNG pour chaq
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
-$scenes = foreach ($part in $zip.Entries) {
+$scenes = foreach ($part in $zip.get_Entries()) {
     if ($part.FullName -notmatch '^customXml/item(\d+)\.xml$') { continue }
     $id = $Matches[1]
     $xml = New-Object Xml.XmlDocument
@@ -75,7 +75,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-La colonne « Picture » contient le nom de chaque fichier. Si le script n'affiche rien, le classeur ne contient aucune visite guidée. La colonne « Name » est vide quand l'auteur n'a pas donné de nom à la scène.
+La colonne « Picture » contient le nom de chaque fichier. Si le script n'affiche rien, pas même une erreur, le classeur ne contient aucune visite guidée. Après une erreur, le classeur peut quand même contenir une visite guidée : gardez donc le fichier. La colonne « Name » est vide quand l'auteur n'a pas donné de nom à la scène.
 
 Nous avons exécuté le script avec PowerShell 7.5 sous Linux, sur 32 classeurs publics. 29 d'entre eux contiennent une visite guidée, et le script a écrit chacune de leurs 56 images. Nous ne l'avons pas testé sous Windows. Il ne lit pas les fichiers .xls, ni un fichier protégé par un mot de passe.
 
@@ -92,7 +92,7 @@ Tour viewer est notre programme. Il est gratuit, il tient en une seule page HTML
 5. Si la page affiche le bouton « Save the places and their coordinates (CSV) » (enregistrer les lieux et leurs coordonnées), cliquez aussi dessus. Le fichier HTML ne contient pas ces lieux. Il peut contenir une carte de ces lieux, mais sans noms et sans coordonnées exactes.
 6. Pour garder une image dans un fichier PNG, cliquez sur le bouton « Save the picture of scene 1 » (enregistrer l'image de la scène 1), ou sur le bouton d'une autre scène.
 
-Nous avons testé les étapes 2 à 6 dans Chromium et Firefox sous Linux. Dans notre test, 13 des 29 classeurs avec une visite guidée contenaient des lieux enregistrés.
+Nous avons testé les étapes 2 à 6 dans Chromium et Firefox sous Linux. Personne n'a testé la page sous Windows. Dans notre test, 13 des 29 classeurs avec une visite guidée contenaient des lieux enregistrés.
 
 ## Ce que les méthodes 2 et 3 ne vous donnent pas
 

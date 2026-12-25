@@ -1,6 +1,6 @@
 # Tour viewer: open an Excel 3D Maps tour without Excel
 
-Does your workbook say "This workbook has 3D Maps tours available", and 3D Maps does not open it? The tour is still in the file.
+Excel shows: "This workbook has 3D Maps tours available." But 3D Maps does not open the tour? The tour is still in the file.
 
 1. Get the files: click "Code", and then click "Download ZIP". Unpack the ZIP file into one folder.
 2. Open `index.html` from this folder in a current version of Chrome, Edge, Firefox, or Safari. Select an .xlsx or .xlsm file, or drop it on the page.
@@ -87,6 +87,7 @@ If the workbook holds saved places, the button "Save the places and their coordi
 - "saved by Excel" means that the file holds saved coordinates. It does not mean that each place has them.
 - It does not read a part of the file that is larger than 300 MB after unpacking.
 - It draws at most 10,000,000 points of one file, and it shows at most approximately 75 MB of saved pictures.
+- It shows no tour of a file that has more than 1,000,000 letters in the names and the texts of its tours, or more than 50,000 scenes, layers, columns, and text boxes. Then the page says that the file holds too much data.
 - A very large file can need more than 10 seconds. Then the page shows that it still works, and the button "Stop" ends the read.
 - It does not read .xls files, .xlsb files, or files with a password.
 - It cannot show a tour that was exported as a video, or a tour that was not saved in the workbook.
@@ -95,7 +96,7 @@ If the workbook holds saved places, the button "Save the places and their coordi
 
 - AI agents wrote the code and the tests, and no person read each line.
 - We opened 29 public workbooks with a tour. The page showed the tours of each one. Nine of them are versions of one workbook, and at least seven come from two books about Excel. So your file can have a case that we did not see.
-- The page works in Chromium, Firefox, and WebKit, in a container with no network, also in a window of 360 pixels. Nobody tested it in Edge, in Safari, or on a real phone.
+- The page works in Chromium, Firefox, and WebKit, in a container with no network, also in a window of 360 pixels. Nobody tested it on Windows, in Edge, in Safari, or on a real phone.
 - We did not compare the page with the same tours in Excel.
 
 [The tests](docs/tests.md) gives each command.

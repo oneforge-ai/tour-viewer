@@ -121,7 +121,7 @@ The script writes no name of your computer or your account, and no path above th
 - **A large picture.** Excel saved one small picture for each scene. Each one was 212 × 117 pixels in our 29 workbooks.
 - **The rows of the data, the colors, the heights, and the custom maps.** They stay in the workbook, so keep the workbook too.
 - **Files that `Find-Tours.ps1` cannot read,** for example files with a password, .xls files, and files that are only in the cloud. [Its limits](find-tours.md#what-the-script-does-not-find) are also the limits of this script. If it can see the file, the list gives the reason.
-- **Very large parts.** The script reads parts of at most 20 MB, and approximately 100 MB of one workbook. The largest part of a tour in our 29 workbooks has 1 MB. It saves at most 2,000 scenes of one tour, and no picture with a side of more than 2,048 pixels. The list names what is above a limit.
+- **Very large parts.** The script reads parts of at most 20 MB, and approximately 100 MB of one workbook. The largest part of a tour in our 29 workbooks has 1 MB. It saves at most 2,000 scenes of one tour, 100,000 places of one workbook, and approximately 20 MB of text in one `scenes.csv`. It saves no picture with a side of more than 2,048 pixels. The list names what is above a limit.
 
 The tours of one workbook have the order of their parts in the file. This order can be different from the order in Excel.
 
@@ -133,13 +133,19 @@ Use a short path for the result folder, for example `D:\Tours`. Windows can refu
 
 ## The test
 
-The tests need Docker, and they use no network. The first one makes its own workbooks: damaged files, names that a person made to harm, very long paths, and a folder with 1,000 files. It writes a result for the second test into `<pages>`, the full path of an empty folder:
+The tests need Docker, and they use no network. The first one makes its own workbooks: damaged files, names that a person made to harm, very long paths, and a folder with 1,000 files. It writes a result for the last test into `<pages>`, the full path of an empty folder:
 
 ```
 docker run --rm --init --network none --cpus 4 --user $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/page:ro -v <pages>:/pages mcr.microsoft.com/powershell:7.5-ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81 pwsh -NoProfile -File /page/test/save-tours.ps1 -Pages /pages
 ```
 
-The second one opens this result in Chromium and in Firefox. `<library>` is the same folder as in [the tests](tests.md):
+A test of the limits makes small files that hold very much data. It needs approximately 1 minute:
+
+```
+docker run --rm --init --network none --cpus 4 --user $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/page:ro mcr.microsoft.com/powershell:7.5-ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81 pwsh -NoProfile -File /page/test/save-tours-limits.ps1
+```
+
+The next one opens the result of the first test in Chromium and in Firefox. `<library>` is the same folder as in [the tests](tests.md):
 
 ```
 docker run --rm --init --network none --shm-size 1g --user $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/page:ro -v <library>:/node_modules/playwright-core:ro -v <pages>:/pages:ro mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 node /page/test/save-tours-browsers.mjs /pages

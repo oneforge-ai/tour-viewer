@@ -50,7 +50,7 @@ The policy does not control everything. It does not stop a link, or a script tha
 The sha256 is a number that changes when a file changes. The `index.html` of this version of the repository has this sha256:
 
 ```text
-ba20f0eaf5c4f6c4b785f97eac874afc07c233ed8bee3feb3a79ea8e85148b65
+359897241fe117267a2a69edb0c0297e4e0d8e65e8d6bcd57f5d65e80f9c7261
 ```
 
 On Windows, open PowerShell in the folder of the file: in the File Explorer, open the folder, type `powershell` into the address bar, and press Enter. We did not test this step on Windows. Then use this command:
@@ -62,7 +62,7 @@ Get-FileHash .\index.html
 `Get-FileHash` uses SHA256 if you name no other algorithm, and it prints capital letters. This command compares the two values, and it prints `True` or `False`:
 
 ```powershell
-(Get-FileHash .\index.html).Hash -eq 'ba20f0eaf5c4f6c4b785f97eac874afc07c233ed8bee3feb3a79ea8e85148b65'
+(Get-FileHash .\index.html).Hash -eq '359897241fe117267a2a69edb0c0297e4e0d8e65e8d6bcd57f5d65e80f9c7261'
 ```
 
 On Linux, use `sha256sum index.html`. On a Mac, use `shasum -a 256 index.html`.

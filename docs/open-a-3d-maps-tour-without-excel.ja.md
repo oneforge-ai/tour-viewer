@@ -32,7 +32,7 @@ Microsoft 365 の Excel では、Microsoft は 2027 年 3 月中旬に廃止を�
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
-$scenes = foreach ($part in $zip.Entries) {
+$scenes = foreach ($part in $zip.get_Entries()) {
     if ($part.FullName -notmatch '^customXml/item(\d+)\.xml$') { continue }
     $id = $Matches[1]
     $xml = New-Object Xml.XmlDocument
@@ -75,7 +75,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-「Picture」列には各ファイルの名前が入ります。何も表示されない場合、そのブックにツアーは入っていません。作成者がシーンに名前を付けていない場合、「Name」列は空です。
+「Picture」列には各ファイルの名前が入ります。何も表示されず、エラーも表示されない場合、そのブックにツアーは入っていません。エラーが表示された場合は、ブックにツアーが入っている可能性があるので、ファイルを残しておいてください。作成者がシーンに名前を付けていない場合、「Name」列は空です。
 
 私たちは Linux 上の PowerShell 7.5 で、公開されている 32 個のブックに対してこのスクリプトを実行しました。そのうち 29 個にツアーがあり、スクリプトは 56 枚の画像をすべて書き出しました。Windows ではテストしていません。.xls ファイルとパスワード付きのファイルは読み取れません。
 
@@ -92,7 +92,7 @@ Tour viewer は私たちが作っています。無料で、1 つの HTML ペー
 5. ページに「Save the places and their coordinates (CSV)」(場所とその座標を保存)ボタンが表示された場合は、それもクリックしてください。HTML ファイルにはこれらの場所は入りません。これらの場所を示す地図が入ることはありますが、場所の名前と正確な座標は含まれません。
 6. 画像を PNG ファイルとして残すには、「Save the picture of scene 1」(シーン 1 の画像を保存)ボタン、または別のシーンのボタンをクリックしてください。
 
-手順 2 から 6 は、Linux 上の Chromium と Firefox でテストしました。このテストでは、ツアーのある 29 個のブックのうち 13 個に、保存された場所がありました。
+手順 2 から 6 は、Linux 上の Chromium と Firefox でテストしました。Windows では、このページを誰もテストしていません。このテストでは、ツアーのある 29 個のブックのうち 13 個に、保存された場所がありました。
 
 ## 方法 2 と方法 3 では得られないもの
 

@@ -32,7 +32,7 @@ Dieses Skript liest die Arbeitsmappe und ändert nichts darin. Es schreibt für 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
-$scenes = foreach ($part in $zip.Entries) {
+$scenes = foreach ($part in $zip.get_Entries()) {
     if ($part.FullName -notmatch '^customXml/item(\d+)\.xml$') { continue }
     $id = $Matches[1]
     $xml = New-Object Xml.XmlDocument
@@ -75,7 +75,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-In der Spalte „Picture“ steht der Name jeder Datei. Wenn das Skript nichts ausgibt, enthält die Arbeitsmappe keine Tour. Die Spalte „Name“ ist leer, wenn der Autor der Szene keinen Namen gegeben hat.
+In der Spalte „Picture“ steht der Name jeder Datei. Wenn das Skript nichts ausgibt, auch keinen Fehler, enthält die Arbeitsmappe keine Tour. Nach einem Fehler kann die Arbeitsmappe trotzdem eine Tour enthalten. Behalten Sie deshalb die Datei. Die Spalte „Name“ ist leer, wenn der Autor der Szene keinen Namen gegeben hat.
 
 Wir haben das Skript mit PowerShell 7.5 unter Linux mit 32 öffentlichen Arbeitsmappen ausgeführt. 29 davon enthalten eine Tour, und das Skript hat jedes ihrer 56 Bilder geschrieben. Unter Windows haben wir es nicht getestet. Es liest keine .xls-Dateien und keine Datei mit einem Kennwort.
 
@@ -92,7 +92,7 @@ Tour viewer ist von uns. Es ist kostenlos, es ist eine einzige HTML-Seite, und I
 5. Wenn die Seite die Schaltfläche „Save the places and their coordinates (CSV)“ zeigt (die Orte und ihre Koordinaten speichern), klicken Sie auch darauf. Die HTML-Datei enthält diese Orte nicht. Sie kann eine Karte der Orte enthalten, aber ohne Namen und ohne genaue Koordinaten.
 6. Um ein Bild als PNG-Datei zu behalten, klicken Sie auf die Schaltfläche „Save the picture of scene 1“ (das Bild von Szene 1 speichern) oder auf die Schaltfläche einer anderen Szene.
 
-Die Schritte 2 bis 6 haben wir in Chromium und Firefox unter Linux getestet. In unserem Test hatten 13 von 29 Arbeitsmappen mit einer Tour gespeicherte Orte.
+Die Schritte 2 bis 6 haben wir in Chromium und Firefox unter Linux getestet. Unter Windows hat niemand die Seite getestet. In unserem Test hatten 13 von 29 Arbeitsmappen mit einer Tour gespeicherte Orte.
 
 ## Was Sie mit Weg 2 und Weg 3 nicht bekommen
 

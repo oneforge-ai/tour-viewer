@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uGFdCcDPUZRsUfXkwlQeEMVT37uKR3jZf3TdFUmD+i0='; style-src 'sha256-S7DWFCnc+baOA446kK6hmfHerJXTxguRzYtMTLo0VQ0='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+e5iazkRs0RdDVXxQQOZwc5aH0BKRx8T6J2hLaGNhqU='; style-src 'sha256-S7DWFCnc+baOA446kK6hmfHerJXTxguRzYtMTLo0VQ0='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tour viewer</title>
 <style>
@@ -228,6 +228,8 @@ const LONGEST_KEY = 16_000;
 const COMPARED_LETTERS = 1000;
 const LONGEST_PLACE = 2000;
 const PLACE_LETTERS = 200_000_000;
+const LAST_TEXTS = 100_000;
+const LARGEST_PART_FOR_EMPTY_TEXTS = 50_000_000;
 const MAIN_COUNTRY_SHARE = 0.9;
 const LETTERS_BEFORE_PICTURE_DATA = 32;
 const OUTLINE_STEPS_PER_DEGREE = 100;
@@ -239,6 +241,7 @@ const X_AND_Y = "X and Y columns";
 const SAVED = "saved by Excel";
 const NOT_FOUND = "not found";
 const NO_WORKSHEET_SOURCE = "";
+const WORKSHEET_CONNECTION = /^(?:WorksheetConnection|LinkedTable)_/;
 const SAVED_PLACES_TITLE = "Places that Excel saved";
 const COPY_NOTE = "This file has only a map of the places, with no names and no exact coordinates.";
 const OUTLINES_NOTE = "The borders are only approximate, and small islands are absent. The scale is right only near the middle of the map.";
@@ -529,6 +532,7 @@ function localName(name) {
   return name.slice(name.indexOf(":") + 1);
 }
 
+const SKIPPED_VALUE = "";
 const NO_ATTRIBUTES = new Map();
 const NO_CHILDREN = [];
 
@@ -544,7 +548,7 @@ function readTag(text, start, skipsLongValues) {
     const valueEnd = endOf(text, attribute[2], valueStart);
     const isLong = valueEnd - 1 - valueStart > LONGEST_ATTRIBUTE;
     if (attribute[1].length > LONGEST_ATTRIBUTE || (isLong && !skipsLongValues)) throw new TooMuchData();
-    attributes.set(attribute[1], isLong ? "" : decodeEntities(text.slice(valueStart, valueEnd - 1)));
+    attributes.set(attribute[1], isLong ? SKIPPED_VALUE : decodeEntities(text.slice(valueStart, valueEnd - 1)));
     if (attributes.size > ELEMENT_LIMIT) throw new TooMuchData();
     at = valueEnd + matchAt(/\s*/y, text, valueEnd)[0].length;
   }
@@ -736,7 +740,8 @@ function layersFrom(content) {
 }
 
 function linesAt(node, ...path) {
-  return textAt(node, ...path).replace(/\r\n?/g, "\n");
+  const text = textAt(node, ...path);
+  return text.length > SHOWN_LETTERS ? text : text.replace(/\r\n?/g, "\n");
 }
 
 function visibleDecorators(content) {
@@ -858,7 +863,7 @@ async function savedPlacesFrom(packed, limits) {
   if (packed === "") return [];
   if (packed.length > ENCODED_LIMIT) throw new TooMuchData();
   const cache = await unpackZeroFilledGzip(bytesFromBase64(packed), limits);
-  const root = await finish(parseXml(cache, limits), limits.pace);
+  const root = await finish(parseXml(cache, limits, true), limits.pace);
   const places = [];
   let lettersLeft = limits.placeLetters;
   for (const answer of allNamed(root, "GeoResolution")) {
@@ -910,12 +915,18 @@ function worksheetTableFrom(root, part) {
   const area = areaFrom(root.attributes.get("ref") ?? "", count("headerRowCount", 1), count("totalsRowCount", 0));
   return {
     name: root.attributes.get("displayName") ?? root.attributes.get("name") ?? "",
-    rows: area && Math.max(0, area.lastRow - area.firstRow + 1),
+    rows: area && !area.hasOpenEnd ? Math.max(0, area.lastRow - area.firstRow + 1) : null,
     area,
     isFromQuery: root.attributes.get("tableType") === "queryTable",
     part: part.toLowerCase(),
     columns: allNamed(root, "tableColumn").slice(0, LAST_COLUMN_OF_EXCEL).map((node) => comparableName(node.attributes.get("name") ?? "")),
   };
+}
+
+function isOfDataModel(connection, database) {
+  const isMarked = connection.children.flatMap((child) => allNamed(child, "connection")).some((node) => ["1", "true"].includes(node.attributes.get("model")));
+  const text = database.attributes.get("connection");
+  return isMarked || text === undefined || (text !== SKIPPED_VALUE && !text.includes("="));
 }
 
 function tablesShownInWorksheet(connections, worksheetTables) {
@@ -927,6 +938,7 @@ function tablesShownInWorksheet(connections, worksheetTables) {
   const shown = new Map();
   for (const connection of connections ? connections.children : []) {
     for (const node of allNamed(connection, "dbPr")) {
+      if (!isOfDataModel(connection, node)) continue;
       const command = (node.attributes.get("command") ?? "").toLowerCase();
       const table = tableOf(connection, command);
       if (table) shown.set(command, table.name);
@@ -935,7 +947,11 @@ function tablesShownInWorksheet(connections, worksheetTables) {
   return shown;
 }
 
-function modelSourcesFrom(workbook, connections, worksheetTables) {
+function sourceWithNoConnections(connectionName) {
+  return connectionName === undefined || WORKSHEET_CONNECTION.test(connectionName) ? undefined : NO_WORKSHEET_SOURCE;
+}
+
+function modelSourcesFrom(workbook, connections, worksheetTables, areConnectionsLost) {
   const shownInWorksheet = tablesShownInWorksheet(connections, worksheetTables);
   const definedNames = new Map(allNamed(workbook, "definedName").map((node) => [node.attributes.get("name"), node.text]));
   const sources = new Map();
@@ -945,7 +961,9 @@ function modelSourcesFrom(workbook, connections, worksheetTables) {
   }
   return new Map(allNamed(workbook, "modelTable").map((node) => {
     const name = (node.attributes.get("name") ?? "").toLowerCase();
-    return [name, shownInWorksheet.get(name) ?? sources.get(node.attributes.get("connection"))];
+    const connectionName = node.attributes.get("connection");
+    const source = areConnectionsLost ? sourceWithNoConnections(connectionName) : sources.get(connectionName);
+    return [name, isInWorksheet(source, worksheetTables) ? source : shownInWorksheet.get(name) ?? source];
   }));
 }
 
@@ -955,10 +973,18 @@ function rangeFrom(source) {
   return area && { sheet: parts[1].replace(/^'([^]*)'$/, "$1").replaceAll("''", "'"), area };
 }
 
-function sourceOfRows(name, worksheetTables, modelSources) {
-  const source = modelSources.get(name.toLowerCase()) ?? name;
+function rowsAt(source, worksheetTables) {
   if (source === NO_WORKSHEET_SOURCE || source.length > LONGEST_REFERENCE) return {};
   return { table: worksheetTables.get(source.split("[")[0].toLowerCase()), range: rangeFrom(source) };
+}
+
+function isInWorksheet(source = NO_WORKSHEET_SOURCE, worksheetTables) {
+  const { table, range } = rowsAt(source, worksheetTables);
+  return Boolean(table || range);
+}
+
+function sourceOfRows(name, worksheetTables, modelSources) {
+  return rowsAt(modelSources.get(name.toLowerCase()) ?? name, worksheetTables);
 }
 
 function locateTable(name, worksheetTables, modelSources, hasModel) {
@@ -1206,6 +1232,17 @@ function* sharedTextsFrom(text, limits, wanted) {
   return texts;
 }
 
+function* emptyTextsFrom(text, limits) {
+  const empty = new Set();
+  let count = 0;
+  yield* forEachElement(yield* withPlainText(text, limits), "si", limits, (name, attributes, contentOf) => {
+    if (!hasValue(contentOf())) empty.add(count);
+    count += 1;
+    return null;
+  });
+  return empty;
+}
+
 function headerNames(cells, sharedTexts) {
   return cells.map((cell) => (cell.type === "s" ? sharedTexts.get(Number(cell.value)) ?? "" : cell.type === "inlineStr" ? cell.text : cell.value));
 }
@@ -1220,17 +1257,29 @@ function* pointsFrom(text, limits, area, latitudeColumn, longitudeColumn) {
   const latitudes = new Float64Array(rows).fill(NaN);
   const longitudes = new Float64Array(rows).fill(NaN);
   let usedRows = area.hasOpenEnd ? 0 : rows;
+  let lastTextRow = 0;
+  const rowsOfTexts = new Map();
+  const useRow = (rowInArea, attributes, content) => {
+    const isKnownText = cellType(attributes) !== "s" || rowsOfTexts.size >= LAST_TEXTS;
+    if (isKnownText) {
+      usedRows = rowInArea;
+      if (lastTextRow <= usedRows) rowsOfTexts.clear();
+      return;
+    }
+    const index = Number(cellValue(content));
+    rowsOfTexts.set(index, Math.max(rowInArea, rowsOfTexts.get(index) ?? 0));
+    lastTextRow = Math.max(rowInArea, lastTextRow);
+  };
   yield* forEachCell(text, limits, (row, column, attributes, contentOf) => {
     if (row < area.firstRow || row > area.lastRow) return null;
     const isInArea = column >= area.firstColumn && column <= area.lastColumn;
-    if (row - area.firstRow >= usedRows && isInArea && hasValue(contentOf())) usedRows = row - area.firstRow + 1;
+    if (row - area.firstRow >= usedRows && isInArea && hasValue(contentOf())) useRow(row - area.firstRow + 1, attributes, contentOf());
     if (column === latitudeColumn) latitudes[row - area.firstRow] = cellNumber(attributes, contentOf);
     if (column === longitudeColumn) longitudes[row - area.firstRow] = cellNumber(attributes, contentOf);
     return null;
   });
   const isValid = (_, index) => Math.abs(latitudes[index]) <= 90 && Math.abs(longitudes[index]) <= 180;
-  const points = { latitudes: latitudes.filter(isValid), longitudes: longitudes.filter(isValid) };
-  return { ...points, missing: usedRows - points.latitudes.length };
+  return { latitudes: latitudes.filter(isValid), longitudes: longitudes.filter(isValid), usedRows, rowsOfTexts };
 }
 
 function pointReader({ zip, attempt, targetsOfWorkbook, sharedTextsPart, workbook, worksheetTables, modelSources, hasModel }) {
@@ -1272,6 +1321,16 @@ function pointReader({ zip, attempt, targetsOfWorkbook, sharedTextsPart, workboo
     const sharedTexts = wanted.size ? await attempt(zip.entries.get(sharedTextsPart), (text, limits) => sharedTextsFrom(text, limits, wanted)) : null;
     return headerNames(cells, sharedTexts ?? new Map());
   };
+  const emptyTexts = () => once("empty texts", async () => {
+    const entry = zip.entries.get(sharedTextsPart);
+    const isSmall = entry && entry.size <= LARGEST_PART_FOR_EMPTY_TEXTS;
+    return (isSmall ? await attempt(entry, emptyTextsFrom) : null) ?? new Set();
+  });
+  const countMissing = async ({ latitudes, usedRows, rowsOfTexts }) => {
+    const laterTexts = [...rowsOfTexts].filter(([, row]) => row > usedRows);
+    const empty = laterTexts.length ? await emptyTexts() : new Set();
+    return laterTexts.reduce((last, [index, row]) => (empty.has(index) ? last : Math.max(last, row)), usedRows) - latitudes.length;
+  };
   const readColumns = async (latitude, longitude) => {
     const { table, range } = sourceOfRows(latitude.table, worksheetTables, modelSources);
     const area = table ? table.area : range?.area;
@@ -1283,7 +1342,8 @@ function pointReader({ zip, attempt, targetsOfWorkbook, sharedTextsPart, workboo
     if (latitudeColumn < 0 || longitudeColumn < 0) return { problem: NO_POINTS.noSuchColumns };
     const points = await attempt(sheet, (text, limits) => pointsFrom(text, limits, area, area.firstColumn + latitudeColumn, area.firstColumn + longitudeColumn));
     if (!points) return { problem: NO_POINTS.noWorksheet };
-    return points.latitudes.length ? { points } : { problem: NO_POINTS.noCoordinates };
+    if (!points.latitudes.length) return { problem: NO_POINTS.noCoordinates };
+    return { points: { latitudes: points.latitudes, longitudes: points.longitudes, missing: await countMissing(points) } };
   };
   let different = 0;
   const readDifferent = (latitude, longitude) => {
@@ -1379,7 +1439,7 @@ function countShownLetters({ tour, texts, sceneFacts }) {
     ...sceneFacts.map((facts) => facts.name),
     ...texts.scenes.flat().flatMap((box) => [box.title, box.text]),
     ...layers.map((layer) => layer.name),
-    ...layers.flatMap((layer) => layer.columns).flatMap((column) => [column.table, column.column ?? ""]),
+    ...layers.flatMap((layer) => [...new Set(layer.columns.map((column) => column.table)), ...layer.columns.map((column) => column.column ?? "")]),
   ];
   return shown.reduce((sum, text) => sum + text.length, 0);
 }
@@ -1475,7 +1535,7 @@ async function readWorkbook(blob, limit = PART_LIMIT, pace = new Pace()) {
   const connectionsPart = linkedPartOf(linksOfWorkbook, "connections") ?? "xl/connections.xml";
   const sharedTextsPart = linkedPartOf(linksOfWorkbook, "sharedStrings") ?? "xl/sharedstrings.xml";
   const connections = await attempt(zip.entries.get(connectionsPart), (text) => parseXml(text, limits, true));
-  const modelSources = workbook ? modelSourcesFrom(workbook, connections, worksheetTables) : new Map();
+  const modelSources = workbook ? modelSourcesFrom(workbook, connections, worksheetTables, !connections && zip.entries.has(connectionsPart)) : new Map();
   const hasModel = [...zip.entries.keys()].some((name) => name.startsWith("xl/model/"));
   const maps = await mapsFrom(pointLayers, pointReader({ zip, attempt, targetsOfWorkbook: targetsById(linksOfWorkbook), sharedTextsPart, workbook, worksheetTables, modelSources, hasModel }));
   const places = [];

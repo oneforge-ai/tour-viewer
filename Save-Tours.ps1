@@ -59,6 +59,10 @@ $ByteOrderMark = [string][char]0xFEFF
 $PartLimit = 20000000
 $WorkbookLimit = 100000000
 $SceneLimit = 2000
+$PlaceLimit = 100000
+$SceneLettersLimit = 20000000
+$TooMuchData = 'is not saved, because the file holds too much data'
+$NamedPart = '(^|; )customXml/item'
 $PictureSideLimit = 2048
 $ShownNameLimit = 300
 $ShownTextLimit = 5000
@@ -215,7 +219,7 @@ function Test-Degrees([string]$Text, [double]$Limit) {
     [double]::TryParse($Text, 'Float', [cultureinfo]::InvariantCulture, [ref]$degrees) -and [Math]::Abs($degrees) -le $Limit
 }
 
-function Read-Places($Document) {
+function Read-Places($Document, $Left, $Problems) {
     $packed = Get-NodeText $Document.get_DocumentElement() 'cg'
     if (-not $packed) { return }
     $bytes = [System.Convert]::FromBase64String($packed)
@@ -223,11 +227,20 @@ function Read-Places($Document) {
     if ($bytes.Length -le $headerLength -or [System.BitConverter]::ToString($bytes, 0, 4) -ne '1F-8B-08-00') { throw [KnownProblem]::new('is damaged') }
     $memory = New-Object System.IO.MemoryStream($bytes, $headerLength, ($bytes.Length - $headerLength))
     $stream = New-Object System.IO.Compression.DeflateStream($memory, [System.IO.Compression.CompressionMode]::Decompress)
-    foreach ($answer in Get-Nodes (ConvertTo-Document (ConvertTo-Text (Read-Bytes $stream))) 'GeoResolution') {
+    $content = Read-Bytes $stream
+    $Left.Bytes -= $content.Length
+    if ($Left.Bytes -lt 0) { throw [KnownProblem]::new($TooMuchData) }
+    foreach ($answer in Get-Nodes (ConvertTo-Document (ConvertTo-Text $content)) 'GeoResolution') {
+        if ($Left.Places -le 0) {
+            $problem = "the saved places after place $PlaceLimit"
+            if (-not $Problems.Contains($problem)) { $Problems.Add($problem) }
+            break
+        }
+        $Left.Places--
         $latitude = $answer.GetAttribute('lt').Trim()
         $longitude = $answer.GetAttribute('ln').Trim()
         if (-not (Test-Degrees $latitude 90) -or -not (Test-Degrees $longitude 180)) { continue }
-        $address = @($answer.SelectNodes("*[local-name()='AddressFields']/*") | ForEach-Object { Get-OwnText $_ }) + @('') * 6
+        $address = @($answer.SelectNodes("(*[local-name()='AddressFields']/*)[position() <= 6]") | ForEach-Object { Get-OwnText $_ }) + @('') * 6
         [pscustomobject]@{
             Name = Get-NodeText $answer 'FormattedAddress'
             City = $address[1]
@@ -248,7 +261,7 @@ function Read-Workbook([string]$Path, [string]$KnownProblems) {
         Places = New-Object System.Collections.Generic.List[object]
         Problems = New-Object System.Collections.Generic.List[string]
     }
-    $left = $WorkbookLimit
+    $left = @{ Bytes = $WorkbookLimit; Places = $PlaceLimit }
     $stream = New-Object System.IO.FileStream($Path, 'Open', 'Read', 'ReadWrite, Delete')
     try {
         $zip = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Read)
@@ -258,16 +271,16 @@ function Read-Workbook([string]$Path, [string]$KnownProblems) {
             try {
                 $rootName = Get-RootName $part
                 if (-not $rootName) { continue }
-                if ($left -le 0) { throw [KnownProblem]::new('is not saved, because the file holds too much data') }
+                if ($left.Bytes -le 0) { throw [KnownProblem]::new($TooMuchData) }
                 $partStream = $part.Open()
                 try { $bytes = Read-Bytes $partStream } finally { $partStream.Dispose() }
-                $left -= $bytes.Length
+                $left.Bytes -= $bytes.Length
                 $document = ConvertTo-Document (ConvertTo-Text $bytes)
                 if ($rootName -ceq 'Tour' -and $document.get_DocumentElement().get_NamespaceURI() -like $TourNamespaces) {
                     $result.Tours.Add((Read-Tour $document ($result.Tours.Count + 1) $result.Problems))
                 }
                 if ($rootName -ceq 'VisualizationLState') {
-                    foreach ($place in Read-Places $document) { $result.Places.Add($place) }
+                    foreach ($place in Read-Places $document $left $result.Problems) { $result.Places.Add($place) }
                 }
             } catch {
                 $cause = $_.Exception.GetBaseException()
@@ -311,6 +324,20 @@ function Get-SceneRows($Tours) {
             $row['Uses data'] = $scene.UsesData
             [pscustomobject]$row
         }
+    }
+}
+
+function Get-FirstRows($Rows, $Problems) {
+    $left = $SceneLettersLimit
+    $count = 0
+    foreach ($row in $Rows) {
+        foreach ($column in $SceneColumns) { $left -= "$($row.$column)".Length }
+        if ($left -lt 0) {
+            $Problems.Add("scenes.csv: the rows after row $count, because the file holds too much data")
+            break
+        }
+        $count++
+        $row
     }
 }
 
@@ -414,7 +441,7 @@ function Get-FolderName([string]$RelativePath, [int]$Number) {
 }
 
 function Get-RelativePath([string]$Path) {
-    if ($Path.StartsWith($root, 'OrdinalIgnoreCase')) { $Path.Substring($root.Length) } else { '.' }
+    if ($Path.Length -gt $root.Length -and $Path.StartsWith($root, 'OrdinalIgnoreCase')) { $Path.Substring($root.Length) } else { '.' }
 }
 
 function Get-Reason([string]$Problem, [string]$Path) {
@@ -435,14 +462,14 @@ function Get-ListedWorkbooks {
     }
 }
 
-function Write-Workbook($Workbook, [string]$RelativePath, [string]$Path) {
+function Write-Workbook($Workbook, [string]$RelativePath, [string]$Path, $Problems) {
     $script:folderNumber++
     $folderName = Get-FolderName $RelativePath $folderNumber
     $directory = [System.IO.Path]::Combine($output, $folderName)
     [void](New-Item -ItemType Directory -Path $directory)
     $pictures = @($Workbook.Tours | ForEach-Object { $_.Scenes } | Where-Object { $_.Picture })
     foreach ($scene in $pictures) { Save-File ([System.IO.Path]::Combine($directory, $scene.Picture)) $scene.Bytes }
-    Save-File ([System.IO.Path]::Combine($directory, 'scenes.csv')) $Utf8.GetBytes((ConvertTo-CsvText $SceneColumns (Get-SceneRows $Workbook.Tours)))
+    Save-File ([System.IO.Path]::Combine($directory, 'scenes.csv')) $Utf8.GetBytes((ConvertTo-CsvText $SceneColumns (Get-FirstRows (Get-SceneRows $Workbook.Tours) $Problems)))
     $places = @(Get-DistinctPlaces $Workbook.Places)
     if ($places.Count) { Save-File ([System.IO.Path]::Combine($directory, 'places.csv')) $Utf8.GetBytes((ConvertTo-CsvText $PlaceColumns $places)) }
     [pscustomobject]@{
@@ -465,9 +492,10 @@ function Save-Row($Row) {
         try {
             $workbook = Read-Workbook $Row.Path $Row.Problem
             foreach ($problem in $workbook.Problems) { $reasons.Add($problem) }
-            if ($workbook.Tours.Count -lt $tours -and -not $reasons.Count) { $reasons.Add("Find-Tours.ps1 counted $tours tours, and this script found $($workbook.Tours.Count)") }
+            $namedParts = @($reasons | Where-Object { $_ -match $NamedPart }).Count
+            if ($tours - $workbook.Tours.Count -gt $namedParts) { $reasons.Add("Find-Tours.ps1 counted $tours tours, and this script found $($workbook.Tours.Count)") }
             if ($workbook.Tours.Count) {
-                $entry = Write-Workbook $workbook $relativePath $Row.Path
+                $entry = Write-Workbook $workbook $relativePath $Row.Path $reasons
                 $saved.Add($entry)
             }
         } catch {

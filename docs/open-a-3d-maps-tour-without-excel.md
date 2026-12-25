@@ -1,6 +1,6 @@
 # How to open an Excel 3D Maps tour without Excel
 
-Your workbook says "This workbook has 3D Maps tours available. Open 3D Maps to edit or play the tours." But 3D Maps is off, or you have no Excel for Windows. The tour is still in the file. An .xlsx or .xlsm file is a ZIP file. It holds the texts of each scene and one small picture of it.
+Excel shows: "This workbook has 3D Maps tours available. Open 3D Maps to edit or play the tours." But 3D Maps is off, or you have no Excel for Windows. The tour is still in the file. An .xlsx or .xlsm file is a ZIP file. It holds the texts of each scene and one small picture of it.
 
 | What you want | Use | What you need |
 |---|---|---|
@@ -32,7 +32,7 @@ This script reads the workbook, and it changes nothing in it. It writes one PNG 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $file = Get-Item '.\my-workbook.xlsx'
 $zip = [IO.Compression.ZipFile]::OpenRead($file.FullName)
-$scenes = foreach ($part in $zip.Entries) {
+$scenes = foreach ($part in $zip.get_Entries()) {
     if ($part.FullName -notmatch '^customXml/item(\d+)\.xml$') { continue }
     $id = $Matches[1]
     $xml = New-Object Xml.XmlDocument
@@ -75,7 +75,7 @@ tour1-scene3.png     3       6
 tour1-scene4.png     4       6 
 ```
 
-The column "Picture" has the name of each file. If it prints nothing, the workbook holds no tour. The column "Name" is empty when the author gave the scene no name.
+The column "Picture" has the name of each file. If it prints nothing, and no error, the workbook holds no tour. After an error, the workbook can still hold a tour, so keep the file. The column "Name" is empty when the author gave the scene no name.
 
 We ran the script with PowerShell 7.5 on Linux, on 32 public workbooks. 29 of them have a tour, and the script wrote each of their 56 pictures. We did not test it on Windows. It does not read .xls files, or a file with a password.
 
@@ -92,7 +92,7 @@ We make Tour viewer. It is free, it is one HTML page, and your file stays on you
 5. If the page shows the button "Save the places and their coordinates (CSV)", click it too. The HTML file does not hold these places. It can have a map of them, with no names and no exact coordinates.
 6. To keep one picture as a PNG file, click the button "Save the picture of scene 1", or the button of a different scene.
 
-We tested steps 2 to 6 in Chromium and Firefox on Linux. In our test, 13 of 29 workbooks with a tour had saved places.
+We tested steps 2 to 6 in Chromium and Firefox on Linux. Nobody tested the page on Windows. In our test, 13 of 29 workbooks with a tour had saved places.
 
 ## What you do not get with way 2 and way 3
 
