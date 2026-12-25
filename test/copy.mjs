@@ -124,7 +124,7 @@ test("the copy holds the name of the workbook, the date, and the same tours and 
   assert.match(copy, /The copy was made on 24 December 2026\./);
   assert.match(tours, /class="facts"[^]*<h2>First<\/h2>[^]*<h2>Second<\/h2>/);
   assert.equal(insideOf(copy, "main"), `\n${tours}`);
-  assert.ok((await renderFile(file)).endsWith(tours));
+  assert.ok((await renderFile(file)).replace(/<button id="save-picture-[^>]*>[^<]*<\/button>/g, "").endsWith(tours));
 });
 
 test("the copy holds the text of the file as text", async () => {

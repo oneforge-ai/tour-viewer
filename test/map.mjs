@@ -172,6 +172,31 @@ test("shows a sentence when the layer has no such columns", async () => {
   assertNoMap(hidden.markup, "No points for Layer 1: the layer is hidden in this scene.");
 });
 
+test("says that a layer with names of places uses them, and says it of no other layer", async () => {
+  const picture = "<Frame><Image>iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</Image></Frame>";
+  const withPicture = (...layers) => sceneXml(...layers).replace("<Scene>", `<Scene>${picture}`);
+  const markupOf = async (...scenes) => (await read(workbookWith([[5, 0]], tourPart(...scenes)))).markup;
+  const shown = await markupOf(withPicture(placeLayer("Places")));
+  assertNoMap(shown, "No points for Names: the layer has no columns for latitude and longitude.");
+  assertNoMap(shown, "This layer uses names of places, and the saved picture shows the map.");
+  assertNoMap(await markupOf(sceneXml(placeLayer("Places"))), "This layer uses names of places. This page does not draw them.");
+  const noColumns = '<LayerDefinition Name="Empty"><GeoEntity/></LayerDefinition>';
+  const hidden = placeLayer("Places").replace("<LayerDefinition ", '<LayerDefinition Visible="false" ');
+  assert.doesNotMatch(await markupOf(withPicture(pointLayer()), withPicture(noColumns), withPicture(hidden)), /names of places/);
+});
+
+test("treats a layer as hidden when the layer or its GeoVis is not visible", async () => {
+  const columns = column("Latitude", "Places", "Lat") + column("Longitude", "Places", "Long");
+  const layer = (layerVisible, geoVisVisible) =>
+    `<LayerDefinition Name="Layer 1" Visible="${layerVisible}"><GeoVis Visible="${geoVisVisible}"><GeoFieldWellDefinition><LatLong>${columns}</LatLong></GeoFieldWellDefinition></GeoVis></LayerDefinition>`;
+  const sentence = "No points for Layer 1: the layer is hidden in this scene.";
+  for (const [layerVisible, geoVisVisible] of [["true", "false"], ["true", "False"], ["false", "true"], ["false", "false"]]) {
+    assertNoMap((await read(workbookWith([[5, 0]], tourPart(sceneXml(layer(layerVisible, geoVisVisible)))))).markup, sentence);
+  }
+  const shown = await read(workbookWith([[5, 0]], tourPart(sceneXml(layer("true", "true")))));
+  assert.deepEqual(pathsOf(shown.markup, "points"), ["M480 300h0"]);
+});
+
 test("shows a sentence when the worksheet is damaged or absent", async () => {
   const [workbook, first, firstLinks, [name, sheet], links, table] = partsWith(sheetXml([["Lat", "Long"], [5, 0]]), tableXml("A1:B2", ["Lat", "Long"]));
   const sentence = "No points for Layer 1: this page cannot read the worksheet of the rows.";
@@ -278,8 +303,8 @@ if (process.env.OUTLINE_SOURCES) {
 }
 
 const SAMPLES = [
-  { file: "b.xlsx", rows: 38449, drawn: 38440, south: 41.6449389246177, north: 42.0226450032662, layers: 3 },
-  { file: "c.xlsx", rows: 77688, drawn: 77688, south: 32.9339635811302, north: 32.9883013485678, layers: 8 },
+  { file: "b.xlsx", rows: 38449, drawn: 38440, south: 41.6449389246177, north: 42.0226450032662, layers: 3, hidden: 0 },
+  { file: "c.xlsx", rows: 77688, drawn: 77688, south: 32.9339635811302, north: 32.9883013485678, layers: 5, hidden: 3 },
 ];
 
 for (const sample of process.env.SAMPLES ? SAMPLES : []) {
@@ -297,14 +322,16 @@ for (const sample of process.env.SAMPLES ? SAMPLES : []) {
     }
     assert.equal(layers.length, sample.layers);
     assert.equal(pathsOf(markup, "points").length, sample.layers);
+    assert.equal(markup.split("the layer is hidden in this scene.").length - 1, sample.hidden);
     assert.ok(seconds <= 20, `${seconds} s`);
     console.log(`${sample.file}: ${sample.drawn} rows drawn, ${sample.rows - sample.drawn} rows with no valid coordinates, renderFile ${seconds.toFixed(2)} s`);
   });
 }
 
 if (process.env.SAMPLES) {
-  test("draws no map for the sample a.xlsx, which uses names of places", async () => {
+  test("draws one map of the saved places for the sample a.xlsx, which uses names of places", async () => {
     const markup = await renderFile(await openAsBlob(join(process.env.SAMPLES, "a.xlsx")));
-    assertNoMap(markup, "No points for Power Stations: the layer has no columns for latitude and longitude.");
+    assert.ok(markup.includes('<p class="no-points">No points for Power Stations: the layer has no columns for latitude and longitude.</p>'));
+    assert.deepEqual([markup.match(/<figure/g).length, markup.match(/<svg/g).length], [1, 1]);
   });
 }

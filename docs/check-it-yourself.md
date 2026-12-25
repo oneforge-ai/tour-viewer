@@ -36,24 +36,24 @@ This is a Content-Security-Policy. The browser obeys it, also if the script of t
 
 | Part | Meaning |
 |---|---|
-| `default-src 'none'` | The page can load nothing and connect to nothing, if no other part permits it. |
+| `default-src 'none'` | The page can load no picture, script, style, frame, or other file, and it cannot use `fetch` or a WebSocket, if no other part permits it. |
 | `script-src 'sha256-…'` | Only the one script with this hash can run. If a person changes the script and not the hash, the browser does not run it. |
 | `style-src 'sha256-…'` | The same for the style. |
 | `img-src data:` | A picture can come only from data that is already in the page. |
 | `base-uri 'none'` | The page cannot change the base of its addresses. |
 | `form-action 'none'` | The page can send no form. |
 
-The policy does not control links to other pages. So search the file for `http:` and `https:`. You find neither. At its end, the page shows one address as text: the address of its licence, with no `https://`. It is not a link, and the page does not open it.
+The policy does not control everything. It does not stop a link, or a script that opens a different address. In some browsers it does not stop a WebRTC connection. So also search the file for `http:`, `https:`, `location`, `RTCPeerConnection`, and `refresh`. You find none of them. At its end, the page shows one address as text: the address of its licence, with no `https://`. It is not a link, and the page does not open it.
 
 ## Compare the sha256 of your copy
 
 The sha256 is a number that changes when a file changes. The `index.html` of this version of the repository has this sha256:
 
 ```text
-6907d9ce8ff3f2774ad151f1688ec9f3c742d7df2dbde972198bf95da4343e03
+ba20f0eaf5c4f6c4b785f97eac874afc07c233ed8bee3feb3a79ea8e85148b65
 ```
 
-On Windows, open PowerShell in the folder of the file:
+On Windows, open PowerShell in the folder of the file: in the File Explorer, open the folder, type `powershell` into the address bar, and press Enter. We did not test this step on Windows. Then use this command:
 
 ```powershell
 Get-FileHash .\index.html
@@ -62,7 +62,7 @@ Get-FileHash .\index.html
 `Get-FileHash` uses SHA256 if you name no other algorithm, and it prints capital letters. This command compares the two values, and it prints `True` or `False`:
 
 ```powershell
-(Get-FileHash .\index.html).Hash -eq '6907d9ce8ff3f2774ad151f1688ec9f3c742d7df2dbde972198bf95da4343e03'
+(Get-FileHash .\index.html).Hash -eq 'ba20f0eaf5c4f6c4b785f97eac874afc07c233ed8bee3feb3a79ea8e85148b65'
 ```
 
 On Linux, use `sha256sum index.html`. On a Mac, use `shasum -a 256 index.html`.

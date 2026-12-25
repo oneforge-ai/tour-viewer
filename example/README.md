@@ -16,7 +16,7 @@ Nobody opened this file in Excel. It has the parts that this page reads. We do n
 ## The sources
 
 - The texts and the choice of the cities are our own.
-- `make.mjs` draws the pictures. They hold no picture and no map of Microsoft or Bing.
+- `make.mjs` draws the pictures. They hold no picture and no map of Microsoft or Bing. Each one is 424 × 234 pixels. The pictures that Excel saves are smaller: 212 × 117 pixels in the 29 public workbooks that we opened.
 - The land in the pictures comes from the outlines in `index.html`. `docs/map-data.md` names their source.
 - The names of the countries and the coordinates come from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. The file is `geojson/ne_110m_populated_places.geojson` of the repository [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector), at the commit `ca96624a56bd078437bca8184e78163e5039ad19`. Its sha256 is `a86028b083182b68c7620fc6e1a8a47ee547cb9cd2fb62ccbb78bea786440899`.
 

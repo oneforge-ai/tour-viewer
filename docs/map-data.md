@@ -37,5 +37,5 @@ To check that `index.html` holds the same outlines:
 ## Limits
 
 - The outlines are made for a map of the world. On a map of a city, a border can be some kilometres from its real place.
-- The land has no lakes.
+- The land has no lakes, and small islands are absent, for example Malta, Bahrain, Barbados, and Guam. A map of such an island shows only points and water.
 - The borders of states and provinces are only those that the source file holds.

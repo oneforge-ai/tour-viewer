@@ -61,7 +61,7 @@ footer { margin-top: 3rem; border-top: 1px solid var(--line); color: var(--quiet
 <body>
 <main>
 <h1><a href="https://support.microsoft.com/en-us/excel/3d-maps-is-disabled-by-default-in-excel-for-windows">“This command is currently disabled”</a> in Excel 3D Maps: how to keep your tours</h1>
-<p class="answer">The message comes because the Microsoft security update of December 8, 2026 turns 3D Maps off by default in Excel for Windows. Your workbook still opens, and the update does not remove its data. Today you can see the saved scenes of a tour in <a href="index.html">Tour viewer</a> with no Excel, or you can turn 3D Maps on again, with a security risk, and export the tour as a video.</p>
+<p class="answer">The message comes because the Microsoft security update of December 8, 2026 turns 3D Maps off by default in Excel for Windows. Your workbook still opens, and the update does not remove its data. Today you can see the saved scenes of a tour in <a href="index.html">Tour viewer</a> with no Excel, or turn 3D Maps on again, with a security risk, and export the tour as a video.</p>
 
 <h2>The dates</h2>
 <ul>
@@ -94,9 +94,9 @@ footer { margin-top: 3rem; border-top: 1px solid var(--line); color: var(--quiet
 </tr>
 <tr role="row">
 <th role="rowheader" scope="row"><a href="index.html">Tour viewer</a></th>
-<td role="cell" data-label="What it keeps">The name and the description of each tour, its scenes in order with their names, the text of the visible text boxes, the small picture Excel saved for each scene, the durations, the camera position on the globe, the layers with their columns, and, for some layers, a simple map of the points. The button “Save these tours as one HTML file” keeps all this in one file that opens without Tour viewer.</td>
-<td role="cell" data-label="What it loses">The movement, the legends, the charts, and the colors, heights, and times on the map. The small picture can show a part of them.</td>
-<td role="cell" data-label="What it needs">A current browser, and the .xlsx or .xlsm file. Drop an .xlsm file on the page: the file dialog shows only .xlsx files. No Excel, and no change of the registry.</td>
+<td role="cell" data-label="What it keeps">Tour names and descriptions, scene names, the visible text boxes, the small picture Excel saved for each scene, durations, camera positions on the globe, layer columns, and simple maps of some layers and saved places. The button “Save these tours as one HTML file” keeps all this in one file that opens without Tour viewer. The HTML file does not hold the saved places; “Save the places and their coordinates (CSV)” saves them. It can have a map of them.</td>
+<td role="cell" data-label="What it loses">The movement, the legends, the charts, the filters, and the colors, heights, and times on the map. The small picture can show a part of them.</td>
+<td role="cell" data-label="What it needs">A current browser, and the .xlsx or .xlsm file. No Excel, and no change of the registry.</td>
 <td role="cell" data-label="Until when">No end date. It does not use Excel or an online map.</td>
 </tr>
 <tr role="row">
@@ -112,22 +112,27 @@ footer { margin-top: 3rem; border-top: 1px solid var(--line); color: var(--quiet
 <h2>First, keep a copy of the workbook</h2>
 <p>Copy the file, and do not change the copy. We did not test if Excel keeps a tour when it saves a workbook while 3D Maps is off.</p>
 
+<h2>Open a tour in Tour viewer</h2>
+<ol>
+<li>On github.com/oneforge-ai/tour-viewer, click “Code”, then “Download ZIP”. Unpack the ZIP file into one folder.</li>
+<li>To find workbooks with a tour, run <code>Find-Tours.ps1</code>, as <code>docs/find-tours.md</code> says.</li>
+<li>Open <a href="index.html">index.html</a> there, and select an .xlsx or .xlsm file. Your file stays on your computer.</li>
+</ol>
+
 <h2>If you want the video</h2>
 <ol>
 <li>If your organization manages your computer, ask your IT administrator first.</li>
 <li>Read the Microsoft page <a href="https://support.microsoft.com/en-us/excel/3d-maps-is-disabled-by-default-in-excel-for-windows">3D Maps is disabled by default in Excel for Windows</a>. It gives the registry value that turns 3D Maps on again. Microsoft does not recommend this change. It warns that the change “removes the protection that this security update provides and doesn't resolve the underlying vulnerabilities”.</li>
 <li>Do it only if you need the tour and you trust the source of the file.</li>
-<li>Export the tour. The Microsoft page <a href="https://support.microsoft.com/en-us/excel/3d-maps-is-being-retired-from-excel-for-windows">3D Maps is being retired from Excel for Windows</a> has the steps for a video and for pictures.</li>
+<li>Export the tour, as the Microsoft page <a href="https://support.microsoft.com/en-us/excel/3d-maps-is-being-retired-from-excel-for-windows">3D Maps is being retired from Excel for Windows</a> says.</li>
 <li>Then restore the default protection. The first page says how.</li>
 </ol>
 
 <h2>What Tour viewer cannot do</h2>
-<p><a href="index.html">Tour viewer</a> is one HTML page. Your file stays on your computer: the page sends nothing to a server.</p>
 <ul>
-<li>It does not play a tour.</li>
-<li>It draws a map only for a visible layer with columns for latitude and longitude, and rows in a worksheet. A layer with only names of places gets no map.</li>
+<li>It draws a map of one layer only from latitude and longitude columns in a worksheet. Saved places are on one map.</li>
 <li>It does not draw a custom map, for example a floor plan.</li>
-<li>The saved pictures are small: 212&nbsp;×&nbsp;117&nbsp;pixels in each of the 17 workbooks with a tour we tested.</li>
+<li>The saved pictures are small: 212&nbsp;×&nbsp;117&nbsp;pixels in each of the 29 workbooks with a tour we tested.</li>
 <li>It does not list the rows. It says where they are.</li>
 <li>It does not read .xls files, .xlsb files, files with a password, or a part of a file that is larger than 300 MB after unpacking.</li>
 <li>It cannot show a tour that is not saved in the workbook.</li>

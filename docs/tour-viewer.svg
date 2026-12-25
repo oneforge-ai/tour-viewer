@@ -18,7 +18,7 @@
 <text x="40" y="371">latitude 22.0000, longitude</text>
 <text x="40" y="392">45.0000</text>
 <text x="40" y="423" fill="#59636d">Layers</text>
-<text x="40" y="444">Cities</text>
+<text x="40" y="444">Cities (in Excel: points)</text>
 <text x="40" y="465">Cities: Latitude, Longitude</text>
 <svg x="330" y="116" width="730" height="456.25" viewBox="0 0 960 600">
 <rect width="960" height="600" fill="#cfe0ea"/>

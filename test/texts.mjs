@@ -115,6 +115,15 @@ test("does not show the default description of Excel", async () => {
   }
 });
 
+for (const [language, value] of [["German", "Hier steht eine Beschreibung für die Tour."], ["Japanese", "ツアーの説明がここに表示されます"], ["French", "Veuillez décrire la visite guidée ici"]]) {
+  test(`does not show the default description of Excel in ${language}`, async () => {
+    const { texts, markup } = await read(tourXml(described(value), sceneWith()));
+    assert.equal(texts[0].description, "");
+    assert.doesNotMatch(markup, /class="description"/);
+    assert.match((await read(tourXml(described(`${value} 2`), sceneWith()))).markup, /class="description"/);
+  });
+}
+
 test("shows a different description below the name of the tour", async () => {
   const { markup } = await read(tourXml(described("How the city grew"), sceneWith()));
   assert.match(markup, /<h2>T<\/h2>\s*<p class="description">How the city grew<\/p>\s*<ol/);

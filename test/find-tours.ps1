@@ -163,6 +163,17 @@ $example = (& $findTours "$root/example" | Sort-Object Path | Out-String).Trim()
 $documented = [regex]::Match([System.IO.File]::ReadAllText($document), '(?s)```text\n(.*?)\n```').Groups[1].Value
 Assert-Equal 'the example of the document is the output' $documented $example
 
+$part = [long]290000000
+New-Workbook '/tmp/many/large.xlsx' ([ordered]@{ 'customXml/item1.xml' = Get-Utf8 (Get-TourXml 1); 'customXml/item2.xml' = $part; 'customXml/item3.xml' = $part; 'customXml/item4.xml' = $part; 'customXml/item5.xml' = $part; 'customXml/item6.xml' = $part })
+$many = & $findTours '/tmp/many'
+Assert-Equal 'a workbook with more than 1 GB of tour parts' "$($many.Tours)|$($many.Scenes)|$($many.Problem)" '1|1|not read: customXml/item2.xml is damaged; customXml/item3.xml is damaged; customXml/item4.xml is damaged; customXml/item5.xml and the parts after it, because the file holds too much data'
+
+New-Workbook '/tmp/outside/target.xlsx' @{ 'customXml/item1.xml' = Get-Utf8 (Get-TourXml 1) }
+New-Workbook '/tmp/links/plain.xlsx' @{ 'customXml/item1.xml' = Get-Utf8 (Get-TourXml 1) }
+[void](New-Item -ItemType SymbolicLink -Path '/tmp/links/link.xlsx' -Target '/tmp/outside/target.xlsx')
+$links = (& $findTours '/tmp/links' | Sort-Object Path | ForEach-Object { "$([System.IO.Path]::GetFileName($_.Path)):$($_.Tours):$($_.Problem)" }) -join ' '
+Assert-Equal 'a file that is a symbolic link' $links 'link.xlsx::not read: the file is a symbolic link plain.xlsx:1:'
+
 if ($Samples) {
     $before = Get-Snapshot $Samples
     $results = @(& $findTours $Samples | Sort-Object Path)

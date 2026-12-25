@@ -13,10 +13,23 @@ These tests need Node 24, and they need no package:
     node test/texts.mjs
     node test/map.mjs
     node test/copy.mjs
+    node test/places.mjs
+    node test/places-map.mjs
     node test/example.mjs
     node test/guide.mjs
     node test/docs.mjs
     node test/sources.mjs
+    node test/hostile.mjs
+    node test/small.mjs
+    node test/pictures.mjs
+    node test/forms.mjs
+    node test/first-steps.mjs
+    node test/unusual-workbooks.mjs
+    node test/rows-and-ranges.mjs
+    node test/page-sentences.mjs
+    node test/heavy-parts.mjs
+    node test/limits.mjs
+    node test/changed-workbooks.mjs
 
 | Test | What it checks |
 |---|---|
@@ -25,16 +38,41 @@ These tests need Node 24, and they need no package:
 | `texts.mjs` | the text boxes and the descriptions |
 | `map.mjs` | the maps of the points |
 | `copy.mjs` | the button that saves the tours as one HTML file |
+| `places.mjs` | the button that saves the places and their coordinates as a CSV file |
+| `places-map.mjs` | the map of all places that Excel saved in the workbook |
 | `example.mjs` | the example workbook. It needs Node 24.21.0, as [example/README.md](../example/README.md) says. |
 | `guide.mjs` | the guide `keep-your-tours.html` |
 | `docs.mjs` | the links, the drawing, the policy line, and the sha256 in the documents |
 | `sources.mjs` | the licence line and the sentence about AI agents in `index.html`, the guide, and `Find-Tours.ps1`, and the link beside each quote of Microsoft in the guide |
+| `hostile.mjs` | workbooks that a person made to harm: no text becomes markup, and the time and the size have a limit |
+| `forms.mjs` | the type and the filter of each layer, and the parts of a scene that the page does not show |
+| `first-steps.mjs` | the first steps of the README and of the guide, and the sentence about the saved places in both |
+| `pictures.mjs` | the button near each picture that saves it as a file |
+| `small.mjs` | the .xlsm files, and the sentences for an .xlsb file and for an old browser |
+| `unusual-workbooks.mjs` | workbooks with an unusual form: ranges of whole columns, a query with the name of a table, a main part with a different name, and a very long list of tours |
+| `rows-and-ranges.mjs` | the worksheet rows of a layer: the links between the parts, ranges with an open end, queries, and custom maps |
+| `page-sentences.mjs` | the sentence for a file with a password, and the names of parts in a notice |
+| `heavy-parts.mjs` | small files with very much data: each one is ready in 20 seconds with 4 GB of memory. The test needs approximately 8 GB of free memory. |
+| `limits.mjs` | the memory for large workbooks, and the pauses that keep the page alive. It needs approximately 8 GB of free memory. |
+| `changed-workbooks.mjs` | changed workbooks from a seed: each one gives a clear message or a correct tour, in 10 seconds, with at most 1 GB of memory more than before |
 
-The tests make their own small workbooks. Three of them can also read three sample workbooks (`a.xlsx`, `b.xlsx`, and `c.xlsx`), which are not in this repository. Give their folder:
+Four files in `test/` are helpers, and they are not tests: `workbooks.mjs` and `hostile-workbooks.mjs` make the workbooks of the tests, `changes.mjs` changes a workbook from a seed, and `page.mjs` opens the page with no browser.
+
+`changed-workbooks.mjs` opens 1,000 changed workbooks with the seed 1. Give other numbers with `RUNS`, `SEED`, and `PROCESSES`:
+
+    RUNS=20000 SEED=2 PROCESSES=4 node test/changed-workbooks.mjs
+
+It prints each fault with its number and with its changes. It also prints how many workbooks reach the code for the saved places.
+
+The tests make their own small workbooks. Five of them can also read three sample workbooks (`a.xlsx`, `b.xlsx`, and `c.xlsx`), which are not in this repository. Give their folder:
 
     SAMPLES=<folder> node test/test.mjs
     SAMPLES=<folder> node test/texts.mjs
     SAMPLES=<folder> node test/map.mjs
+    SAMPLES=<folder> node test/places.mjs
+    SAMPLES=<folder> node test/places-map.mjs
+
+With `SAMPLES`, `places.mjs` also needs Python 3: it reads each CSV file with the module `csv`.
 
 ## After a change of the page
 
@@ -59,11 +97,19 @@ For the other checks, change only the end of the command, after `node`:
 | End of the command | What it checks |
 |---|---|
 | `/page/test/copy-browsers.mjs /workbook.xlsx /pictures` | the saved HTML file |
+| `/page/test/places-browsers.mjs /workbook.xlsx /pictures` | the saved CSV file. The workbook must hold saved places. |
 | `/page/test/example-browsers.mjs /workbook.xlsx /pictures` | the button "Show an example". The workbook must be a different one than the example. |
 | `/page/test/guide-browsers.mjs /pictures` | the guide, in a narrow and in a wide window |
+| `/page/test/hostile-browsers.mjs /pictures` | workbooks that a person made to harm: no script runs, and the page makes no request to the network |
+| `/page/test/small-browsers.mjs /workbook.xlsx /pictures` | the page in a window of 360, 400, and 1280 pixels: no sideways scroll, and no small button |
+| `/page/test/unusual-browsers.mjs` | the colors in a dark and in an old browser, the selection of the same file again, the width of the maps, and the button "Stop" |
+| `/page/test/page-events-browsers.mjs` | a drag of a picture inside the page, the name of the file, and a drop of two files |
+| `/page/test/changed-workbooks.mjs` | changed workbooks in one browser. Add `-e BROWSER=chromium -e RUNS=500` before the name of the image. The other names are `firefox` and `webkit`. The page must be the same as in Node. |
+| `/page/test/keyboard.mjs` | the page, the saved HTML file, and the guide with the keyboard only: each control, its name, the focus, the contrast of each text, and the size with the zoom |
 
 ## The other commands
 
-- [find-tours.md](find-tours.md) has the test of `Find-Tours.ps1`.
+- [save-tours.md](save-tours.md) has the two tests of `Save-Tours.ps1`: `test/save-tours.ps1` and `test/save-tours-browsers.mjs`.
+- [find-tours.md](find-tours.md) has the three tests of `Find-Tours.ps1`: `test/find-tours.ps1`, `test/find-tours-changed.ps1`, and `test/find-tours-read-error.ps1`. It also names `test/refused-read.ps1`, which tests the two scripts.
 - [map-data.md](map-data.md) has the check of the land and the borders.
 - [example/README.md](../example/README.md) has the command that makes the example workbook.
